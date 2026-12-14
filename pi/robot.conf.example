@@ -21,6 +21,13 @@ ca_file =
 [voice]
 # en-US, fr-CA, ... (the command words in robot/voice.py are English for now)
 language = en-US
+# Read answers out loud through the ReSpeaker's speaker connector / headphone jack.
+# Harmless without a speaker.
+speak = true
+
+[weather]
+# City for "what's the weather" (any city name; "the weather in Paris" works too).
+city = Montreal
 
 [devices]
 # Spoken name = MQTT topic prefix. The robot sends ON/OFF/TOGGLE to <prefix>/set.

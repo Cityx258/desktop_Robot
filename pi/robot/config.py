@@ -97,7 +97,8 @@ _conf.read_dict({
     "robot": {"name": "mikubot"},
     "mqtt": {"host": "localhost", "port": "1883", "tls": "false",
              "user": "", "password": "", "ca_file": ""},
-    "voice": {"language": "en-US"},
+    "voice": {"language": "en-US", "speak": "true"},
+    "weather": {"city": "Montreal"},
     "devices": {},
 })
 _conf.read(CONF_FILE)
@@ -110,6 +111,8 @@ MQTT_USER = _conf["mqtt"]["user"]
 MQTT_PASSWORD = _conf["mqtt"]["password"]
 MQTT_CA_FILE = _conf["mqtt"]["ca_file"]
 SPEECH_LANGUAGE = _conf["voice"]["language"]
+SPEAK = _conf["voice"].getboolean("speak")   # read answers out loud (if a speaker is plugged in)
+WEATHER_CITY = _conf["weather"]["city"]    # for "what's the weather" without a city
 
 # Spoken name -> MQTT topic prefix. "<prefix>/set" gets ON / OFF / TOGGLE.
 DEVICES = dict(_conf["devices"]) or {"light": "home/robot/light"}

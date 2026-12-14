@@ -4,6 +4,7 @@ Topics (NAME = robot name from robot.conf):
     robot/NAME/status   -> online | offline        retained, offline is the Last Will
     robot/NAME/state    -> JSON every few seconds   retained (mode, battery, rssi...)
     robot/NAME/heard    -> every recognised phrase, as text (for the broker side to use)
+    robot/NAME/answer   -> the answer to a spoken question (also shown on the OLED)
     robot/NAME/cmd      <- roam | stop | spin       (same words as the voice commands)
     <device>/set        -> ON | OFF | TOGGLE        voice device commands (e.g. the lamp)
     <device>/state      <- logged, so you see the device confirm

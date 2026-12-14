@@ -184,6 +184,9 @@ It starts **roaming** right away (`ROAM_ON_START` in `pi/robot/config.py`). Then
 | Hold the button, talk, release | Voice command. Blue = listening, amber = thinking, green = done, red = not understood |
 | "turn on the light" / "turn the light off" | Sent to the ESP32 lamp |
 | "start roaming" / "stop" / "spin" | Robot commands |
+| "what is a black hole" / "who is Marie Curie" / "tell me about Mars" | Looked up on Wikipedia, answer scrolls on the screen |
+| "what's the weather" / "what's the weather in Paris" | Open-Meteo (city without one: `[weather]` in `robot.conf`) |
+| "what time is it" / "what can you do" | Answered without internet |
 | `mosquitto_pub -h localhost -t robot/mikubot/cmd -m roam` | Same commands from the laptop (`stop`, `spin`) |
 | `mosquitto_sub -h localhost -t 'robot/#' -v` | Watch the robot's state, status and what it heard |
 
@@ -193,6 +196,12 @@ The OLED shows the robot's face: it blinks, looks toward its turns while roaming
 its eyes wide while listening, looks up while thinking, smiles when a command worked, looks
 confused when it didn't, and gets sleepy on low battery. Preview on a computer:
 `cd pi && python -m robot.face` (writes `face_preview.png`).
+
+**Questions** need internet (free services, no account or key). The answer scrolls on the
+OLED, is published on `robot/<name>/answer`, and is read out loud if a speaker is plugged
+into the ReSpeaker's speaker connector or headphone jack (`speak = false` in `robot.conf`
+turns that off). Test without the robot: `python -m robot.ask wiki "black hole"`,
+`python -m robot.ask weather Paris`, and the speaker on the Pi: `.venv/bin/python -m robot.hw.speaker`.
 
 Purple LEDs = no broker: the robot keeps roaming and obeying "roam/stop/spin" anyway.
 
@@ -228,6 +237,7 @@ cleanly (the UPS switch is a hard cut). Thresholds are in `pi/robot/config.py`.
 | `robot/mikubot/state` | Robot, every 5 s | JSON: mode, battery, rssi, last phrase heard... |
 | `robot/mikubot/status` | Robot | `online`, `offline` (Last Will) |
 | `robot/mikubot/heard` | Robot | Every phrase it recognised, as text |
+| `robot/mikubot/answer` | Robot | The answer to a spoken question |
 
 `mikubot` is the `name` in `robot.conf`. More voice-controlled devices: add a line under
 `[devices]` in `robot.conf` (spoken name = topic prefix).

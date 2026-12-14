@@ -124,9 +124,42 @@ DEVICE_ACTIONS = [
 ]
 
 
+# Questions, answered online by robot/ask.py. Checked first, so "what is a bus stop"
+# isn't "stop" and "what is a light year" isn't the light.
+WEATHER = r"\b(weather|temperature|forecast|how (hot|cold|warm) is it)\b"
+WEATHER_CITY = r"\b(?:in|for|at) ([a-z][a-z .'-]*?)(?: (?:today|now|right now|tomorrow))?$"
+TIME = r"\bwhat time is it\b|\bwhat'?s the time\b|\bwhat is the time\b"
+HELP = r"\bwhat can you do\b|\bwhat do you do\b|\bhelp me\b|^help$"
+LOOKUP = [
+    r"^(?:what|who|where)(?:'s| is| are| was| were) (?:a |an |the )?(.+)$",
+    r"^(?:tell me about|search(?: for)?|look up|google|define) (?:a |an |the )?(.+)$",
+]
+
+
+def parse_question(text):
+    """("ask", kind, query) for a question, or None. text is already lowercased."""
+    if re.search(TIME, text):
+        return ("ask", "time", None)
+    if re.search(HELP, text):
+        return ("ask", "help", None)
+    if re.search(WEATHER, text):
+        m = re.search(WEATHER_CITY, text)
+        return ("ask", "weather", m.group(1).strip() if m else None)
+    for pattern in LOOKUP:
+        m = re.search(pattern, text)
+        if m:
+            return ("ask", "wiki", m.group(1).strip())
+    return None
+
+
 def parse(text):
-    """Turn a phrase into ("robot", action) or ("device", topic_prefix, payload), or None."""
+    """Turn a phrase into ("robot", action), ("device", topic_prefix, payload),
+    ("ask", kind, query) or None."""
     text = text.lower().strip().rstrip(".!?")
+
+    question = parse_question(text)
+    if question:
+        return question
 
     # Longest device name first, so "kitchen light" beats "light".
     for name in sorted(config.DEVICES, key=len, reverse=True):
@@ -146,5 +179,6 @@ if __name__ == "__main__":
     import sys
 
     for phrase in sys.argv[1:] or ["turn on the light", "turn the light off", "start roaming",
-                                   "stop", "spin around", "hello there"]:
+                                   "stop", "spin around", "hello there", "what is a black hole",
+                                   "what's the weather in Paris", "what time is it"]:
         print(f"{phrase!r:30} -> {parse(phrase)}")

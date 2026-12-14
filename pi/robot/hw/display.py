@@ -84,6 +84,28 @@ class SH1106:
         self._bus.close()
 
 
+ANSWER_LINES = 5               # text lines on screen at once
+ANSWER_FIRST_HOLD = 2.5        # s before the answer starts scrolling
+ANSWER_SCROLL_EVERY = 1.3      # s per line scrolled
+ANSWER_END_HOLD = 3.0          # s on the last lines before the face comes back
+
+
+def wrap_answer(text):
+    import textwrap
+
+    return textwrap.wrap(text, 21) or [""]
+
+
+def answer_window(lines, elapsed):
+    """The lines to show `elapsed` s after an answer appeared, or None once it's done."""
+    steps = max(0, len(lines) - ANSWER_LINES)
+    if elapsed >= ANSWER_FIRST_HOLD + steps * ANSWER_SCROLL_EVERY + ANSWER_END_HOLD:
+        return None
+    i = 0 if elapsed < ANSWER_FIRST_HOLD else \
+        min(steps, int((elapsed - ANSWER_FIRST_HOLD) / ANSWER_SCROLL_EVERY) + 1)
+    return tuple(lines[i:i + ANSWER_LINES])
+
+
 def text_image(lines):
     from PIL import Image, ImageDraw
 
@@ -101,6 +123,7 @@ class Display:
         self._face = face
         self._oled = SH1106()
         self._expression, self._look, self._text = "normal", 0, None
+        self._answer = None           # (wrapped lines, time shown)
         self._running = True
         self._thread = threading.Thread(target=self._loop, name="display", daemon=True)
         self._thread.start()
@@ -113,6 +136,13 @@ class Display:
         """Replace the face with up to 5 lines of text (e.g. the low-battery message)."""
         self._text = tuple(str(l)[:21] for l in lines[:5])
 
+    def show_answer(self, text):
+        """Show an answer over the face, scrolling if it's long; the face comes back after."""
+        self._answer = (wrap_answer(text), time.monotonic())
+
+    def clear_answer(self):
+        self._answer = None
+
     def _loop(self):
         next_blink = time.monotonic() + random.uniform(*BLINK_EVERY)
         last = None
@@ -121,11 +151,16 @@ class Display:
             blink = now >= next_blink
             if now >= next_blink + BLINK_LENGTH:
                 next_blink = now + random.uniform(*BLINK_EVERY)
-            key = (self._text,) if self._text else (self._expression, self._look, blink)
+            answer = self._answer
+            window = answer and answer_window(answer[0], now - answer[1])
+            if answer and window is None:
+                self._answer = None
+            lines = self._text or window
+            key = (lines,) if lines else (self._expression, self._look, blink)
             if key != last:
                 last = key
                 try:
-                    self._oled.show(text_image(self._text) if self._text
+                    self._oled.show(text_image(lines) if lines
                                     else self._face.render(self._expression, self._look, blink))
                 except OSError as e:
                     log.warning("OLED write failed: %s", e)

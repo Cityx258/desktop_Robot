@@ -6,6 +6,7 @@ Run from the project folder:
 Controls:
     tap the ReSpeaker button         start / stop roaming
     hold the button and talk         voice command, released when done (LEDs blue = listening)
+                                     or a question ("what is a comet"), answered on the screen
     MQTT robot/NAME/cmd              roam | stop | spin
 
 Threads: the main loop below owns the motors and runs at 10 Hz. The button, the
@@ -21,7 +22,7 @@ import subprocess
 import threading
 import time
 
-from robot import config, voice
+from robot import ask, config, voice
 from robot.behaviors.roam import Roamer
 from robot.hw.motors import Drive
 from robot.net import Link
@@ -55,6 +56,7 @@ class Robot:
         from robot.hw.battery import Battery
         from robot.hw.display import Display
         from robot.hw.leds import Leds
+        from robot.hw.speaker import Speaker
 
         self.commands = queue.Queue()
         self.mode = "idle"            # idle | roam
@@ -71,6 +73,7 @@ class Robot:
         self.display = _optional("OLED", Display)
         self.leds = _optional("LEDs", Leds)
         self.recorder = _optional("Microphone", voice.Recorder)
+        self.speaker = _optional("Speaker", Speaker)
         self.button = _optional("Button", self._setup_button)
         self.link = Link(on_command=lambda c: self.commands.put(("robot", c)))
 
@@ -92,6 +95,10 @@ class Robot:
             return
         self._press_time = time.monotonic()
         self.busy = "listening"
+        if self.display:
+            self.display.clear_answer()   # show the listening face, not an old answer
+        if self.speaker:
+            self.speaker.stop()           # don't record the robot's own voice
         if self.recorder:
             self.recorder.start()
 
@@ -117,7 +124,16 @@ class Robot:
             log.info("Heard         %r", text)
             self.heard = text
             self.link.publish(f"{config.TOPIC}/heard", text)
-            self.commands.put(voice.parse(text) or ("unknown", text))
+            cmd = voice.parse(text) or ("unknown", text)
+            if cmd[0] == "ask":
+                # Look it up here, still "thinking" (motors paused, thinking face).
+                _, kind, query = cmd
+                try:
+                    cmd = ("answer", ask.answer(kind, query), True)
+                except ConnectionError as e:
+                    log.error("%s", e)
+                    cmd = ("answer", "I can't reach the internet right now.", False)
+            self.commands.put(cmd)
         except ConnectionError as e:
             log.error("%s", e)
             self.commands.put(("unknown", ""))
@@ -207,6 +223,15 @@ class Robot:
                 if sent:
                     log.info("Sent          %s/set = %s", prefix, payload)
                 self._flash = ("ok" if sent else "offline", now + 1)
+            elif kind == "answer":
+                _, text, ok = cmd
+                log.info("Answer        %s", text)
+                self.link.publish(f"{config.TOPIC}/answer", text)
+                if self.display:
+                    self.display.show_answer(text)
+                if self.speaker:
+                    self.speaker.say(text)
+                self._flash = ("ok" if ok else "error", now + 1)
             elif kind == "unknown":
                 if cmd[1]:
                     log.info("Didn't understand %r. Try: roam, stop, spin, turn on the %s",
@@ -299,7 +324,7 @@ class Robot:
     # -- shutdown -----------------------------------------------------------
     def close(self):
         self.drive.close()
-        for part in (self.recorder, self.button, self.leds, self.display, self.battery):
+        for part in (self.recorder, self.speaker, self.button, self.leds, self.display, self.battery):
             if part is None:
                 continue
             try:

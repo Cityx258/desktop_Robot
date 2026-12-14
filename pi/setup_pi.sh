@@ -12,7 +12,7 @@ CFG=/boot/firmware/config.txt
 echo "== Packages (apt, so nothing has to compile on the Pi Zero)"
 sudo apt-get update
 sudo apt-get install -y python3-venv python3-gpiozero python3-lgpio python3-paho-mqtt \
-  python3-smbus2 python3-spidev python3-pil alsa-utils flac i2c-tools git
+  python3-smbus2 python3-spidev python3-pil alsa-utils flac i2c-tools git espeak-ng
 
 echo "== Python environment (.venv, sees the apt packages)"
 [ -d .venv ] || python3 -m venv --system-site-packages .venv
@@ -41,7 +41,7 @@ echo "$RULE" | sudo tee /etc/sudoers.d/robot-shutdown >/dev/null
 sudo chmod 440 /etc/sudoers.d/robot-shutdown
 sudo visudo -cf /etc/sudoers.d/robot-shutdown >/dev/null
 
-echo "== Microphone levels"
+echo "== Microphone and speaker levels"
 CARD=$(arecord -l 2>/dev/null | grep -i wm8960 | head -1 | sed -E 's/^card ([0-9]+).*/\1/')
 if [ -n "$CARD" ]; then
   m() { amixer -q -c "$CARD" sset "$@" 2>/dev/null || echo "  (no mixer control '$1', skipped)"; }
@@ -50,6 +50,10 @@ if [ -n "$CARD" ]; then
   m 'Left Input Boost Mixer LINPUT1' 2; m 'Right Input Boost Mixer RINPUT1' 2
   m 'Capture' 45 cap
   m 'ADC PCM' 195
+  # Speaker / headphone output (answers read out loud)
+  m 'Left Output Mixer PCM' on;   m 'Right Output Mixer PCM' on
+  m 'Playback' 230
+  m 'Speaker' 110;                m 'Headphone' 110
   sudo alsactl store "$CARD" || true
   echo "  ReSpeaker is card $CARD"
 else

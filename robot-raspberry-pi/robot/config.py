@@ -56,9 +56,10 @@ LED_BRIGHTNESS = 10           # 0..31
 # ---------------------------------------------------------------------------
 # Motors
 # ---------------------------------------------------------------------------
-# Motors are rated 3.3V but VM is 5V: never exceed this duty cycle.
+# Motors are rated 3.3V but VM is 5V: never go above 0.65 duty (except the edge escape).
 # Enforced inside hw/motors.py, callers use speeds from -1.0 to 1.0.
-MAX_DUTY = 0.65
+MAX_DUTY = 0.35               # driving (roam, remote, obstacle/edge turns)
+EFFECT_DUTY = 0.65            # spin, dance, wiggle, shiver (their timings were tuned at 0.65)
 PWM_FREQUENCY = 100           # Hz, software PWM
 RAMP_TIME = 0.5               # s from stop to full speed (gentle starts; brownout protection)
 MOTOR_TICK = 0.02             # s between ramp steps

@@ -40,6 +40,7 @@ class Drive:
         self._target = [0.0, 0.0]
         self._current = [0.0, 0.0]
         self._full_reverse_until = 0.0          # edge emergency: full reverse until then (monotonic)
+        self._duty = config.MAX_DUTY            # what set() speeds are a share of
         self._shiver = 0.0                      # > 0: rumbling at this speed (see shiver())
         self._shiver_sign = 1
         self._shiver_ticks = 0
@@ -47,15 +48,16 @@ class Drive:
         self._thread = threading.Thread(target=self._loop, name="motors", daemon=True)
         self._thread.start()
 
-    def set(self, left, right):
-        """Ask for wheel speeds (-1..1). Speed-ups are ramped. Ignored during an
-        edge emergency (reverse_now)."""
+    def set(self, left, right, duty=None):
+        """Ask for wheel speeds (-1..1), as a share of `duty` (default MAX_DUTY).
+        Speed-ups are ramped. Ignored during an edge emergency (reverse_now)."""
         if self.reversing_hard:
             return
         left, right = _clamp(left), _clamp(right)
         if self.block_forward():
             left, right = min(left, 0.0), min(right, 0.0)
         with self._lock:
+            self._duty = min(duty or config.MAX_DUTY, config.EFFECT_DUTY)
             self._target = [left, right]
 
     def stop_forward(self):
@@ -173,7 +175,12 @@ class Drive:
                     self._apply()
 
     def _apply(self):
-        duty = config.EDGE_REVERSE_DUTY if self._full_reverse_until else config.MAX_DUTY
+        if self._full_reverse_until:
+            duty = config.EDGE_REVERSE_DUTY
+        elif self._shiver > 0:
+            duty = config.EFFECT_DUTY
+        else:
+            duty = self._duty
         for motor, sign, speed in zip(self._motors, self._signs, self._current):
             motor.value = sign * speed * duty
 

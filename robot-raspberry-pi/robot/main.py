@@ -283,7 +283,8 @@ class Robot:
                 pass
             elif self._next_show_move(now):
                 left, right, _ = self._show[0]
-                self.drive.set(left, right)
+                effect = self._show_kind != "drive"    # spin, dance, wiggle: full effect speed
+                self.drive.set(left, right, config.EFFECT_DUTY if effect else None)
             elif self.mode == "roam":
                 if now >= self._next_dance:
                     log.info("Feels like dancing")

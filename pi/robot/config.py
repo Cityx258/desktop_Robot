@@ -57,12 +57,12 @@ MOTOR_TICK = 0.02             # s between ramp steps
 # Roaming (speeds are fractions of MAX_DUTY)
 # ---------------------------------------------------------------------------
 ROAM_ON_START = True              # start roaming as soon as the program starts
-ROAM_SPEED = 0.8
+ROAM_SPEED = 1.0                  # full speed within MAX_DUTY
 TURN_SPEED = 0.7
-ROAM_FORWARD_TIME = (1.5, 4.0)    # s, random within range
-ROAM_PAUSE_TIME = (0.3, 1.2)
+ROAM_FORWARD_TIME = (3.0, 7.0)    # s, random within range
+ROAM_PAUSE_TIME = (0.2, 0.6)
 ROAM_TURN_TIME = (0.3, 1.0)
-ROAM_REVERSE_CHANCE = 0.15
+ROAM_REVERSE_CHANCE = 0.1
 ROAM_REVERSE_TIME = (0.4, 0.8)
 SPIN_TIME = 1.6                   # s for the "spin" command (about a full turn, tune it)
 

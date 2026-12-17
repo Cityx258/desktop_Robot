@@ -1,188 +1,153 @@
-"""The robot's face, drawn for the 128x64 OLED: a round kawaii Miku head.
+"""The robot's face, drawn for the 128x64 OLED: a chibi pixel-art Miku head.
 
-A round head with a fringe, two long twin tails with square hair ties, and a headset
-(ear cups and a mic). Only the eyes and mouth change between expressions.
-Pure Pillow, no hardware: render() returns an image, hw/display.py sends it.
+Big twin tails flaring out from hair ties, a hair dome with pointed bangs (a long lock
+between the eyes) and side locks framing a round face. Only the eyes and mouth change
+between expressions. Pure Pillow, no hardware: render() returns an image, hw/display.py
+sends it.
 
 Preview every expression on a computer:
     python -m robot.face            # writes face_preview.png
 """
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageDraw
 
 W, H = 128, 64
-HEAD_X, HEAD_Y, HEAD_R = 64, 37, 26        # round head (its bottom is just off screen)
-EYE_Y = 35
+EYE_Y = 38
 EYE_X = (54, 74)
-EYE_W, EYE_H = 12, 15
-MOUTH_Y = 49
-LOOK_SHIFT = 4                     # pixels the eyes move when looking left/right
+MOUTH_Y = 53
+LOOK_SHIFT = 3                     # pixels the eyes move when looking left/right
 
 EXPRESSIONS = ("normal", "happy", "listening", "thinking", "confused", "sleepy", "scared",
                "surprised", "curious")
+
+_HAIR = None                       # the hair, drawn once
 
 
 def _mirror(points):
     return [(W - 1 - x, y) for x, y in points]
 
 
-def _bezier(p0, p1, p2, p3, t):
-    u = 1 - t
-    return tuple(u ** 3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t ** 3 * e
-                 for a, b, c, e in zip(p0, p1, p2, p3))
-
-
-def _tail(steps=24):
-    """Left twin tail: (outline polygon, strand lines). Follows a curve from the hair tie,
-    out to the side and gently back in, widest in the middle, pointed at the end."""
-    import math
-    curve = ((41, 17), (24, 16), (10, 36), (17, 63))     # control points of the centre line
-    left, right, mid = [], [], []
-    for i in range(steps + 1):
-        t = i / steps
-        x, y = _bezier(*curve, t)
-        x2, y2 = _bezier(*curve, min(1, t + 0.01))
-        x1, y1 = _bezier(*curve, max(0, t - 0.01))
-        dx, dy = x2 - x1, y2 - y1
-        n = math.hypot(dx, dy) or 1
-        nx, ny = -dy / n, dx / n                        # sideways from the centre line
-        w = 1.5 + 4.6 * math.sin(math.pi * t) ** 0.8 * (1 - 0.3 * t)    # half width
-        left.append((x + nx * w, y + ny * w))
-        right.append((x - nx * w, y - ny * w))
-        mid.append((x, y, nx, ny, w))
-    outline = [(round(x), round(y)) for x, y in left + right[::-1]]
-    strands = []
-    for k in (0.1,):                                     # a strand down the middle
-        pts = [(round(x + nx * w * k), round(y + ny * w * k)) for x, y, nx, ny, w in mid[5:-4]]
-        strands.append(pts)
-    return outline, strands
-
-
-def _head(img):
-    """Head outline, fringe, twin tails with hair ties, headset. Doesn't move with the eyes."""
+def _hair():
+    """Tails, hair, bangs and hair ties: everything that never changes."""
+    img = Image.new("1", (W, H), 0)
     d = ImageDraw.Draw(img)
-    box = (HEAD_X - HEAD_R, HEAD_Y - HEAD_R, HEAD_X + HEAD_R, HEAD_Y + HEAD_R)
 
-    # Twin tails: each one a smooth curve from its hair tie, swelling out and tapering
-    # to a point, with strand lines following the flow.
-    outline, strands = _tail()
-    for side in (outline, _mirror(outline)):
-        d.polygon(side, fill=1)
-    for strand in strands:
-        d.line(strand, fill=0)
-        d.line(_mirror(strand), fill=0)
+    # Twin tails: filled, flaring out and down from the hair ties, a strand line in each.
+    tail = [(38, 9), (29, 6), (21, 10), (15, 20), (11, 34), (10, 48), (13, 63), (24, 63),
+            (25, 52), (27, 38), (31, 25), (36, 17)]
+    for t in (tail, _mirror(tail)):
+        d.polygon(t, fill=1)
+    strand = [(27, 12), (20, 28), (17, 44), (18, 63)]
+    d.line(strand, fill=0)
+    d.line(_mirror(strand), fill=0)
 
-    d.ellipse(box, fill=0, outline=1, width=2)          # the head, in front of the tails
+    # Hair: a filled dome with a dark edge (so it stands apart from the tails).
+    d.ellipse((34, 1, 94, 66), fill=1, outline=0)
+    d.ellipse((35, 2, 93, 65), outline=0)
 
-    # Fringe: the top of the head filled, with a jagged bottom edge.
-    hair = Image.new("1", (W, H), 0)
-    hd = ImageDraw.Draw(hair)
-    hd.ellipse(box, fill=1)
-    edge = [(HEAD_X - HEAD_R, 0)]
-    for i, x in enumerate(range(HEAD_X - HEAD_R, HEAD_X + HEAD_R + 1, 6)):
-        edge.append((x, 22 if i % 2 else 17 + (i % 3)))
-    edge += [(HEAD_X + HEAD_R, 0)]
-    hd.polygon([(0, H)] + [(x, y) for x, y in edge[1:-1]] + [(W, H)], fill=0)
-    img.paste(ImageChops.lighter(img, hair))
+    # Face: a big round dark area, with the bangs' pointed edge high on the forehead
+    # (a longer lock in the middle) and thin side locks down the cheeks.
+    face = Image.new("1", (W, H), 0)
+    fd = ImageDraw.Draw(face)
+    fd.ellipse((40, 12, 88, 76), fill=1)
+    edge = [(40, 34), (43, 20), (47, 25), (51, 16), (55, 23), (59, 15), (62, 22), (64, 28),
+            (66, 22), (69, 15), (73, 23), (77, 16), (81, 25), (85, 20), (88, 34)]
+    fd.polygon([(40, 0)] + edge + [(88, 0)], fill=0)               # keep the bangs lit
+    for x in (41, 84):                                               # side locks stay lit
+        fd.rectangle((x, 20, x + 2, 52), fill=0)
+    img.paste(0, mask=face)
+    d.line((60, 4, 59, 15), fill=0)                                  # strands in the bangs
+    d.line((68, 4, 69, 15), fill=0)
+    d.line((50, 7, 51, 16), fill=0)
+    d.line((78, 7, 77, 16), fill=0)
 
-    # Square hair ties where the tails start.
-    for x0 in (38, 84):
-        d.rectangle((x0, 13, x0 + 6, 19), fill=0, outline=1)
-
-    # Headset: ear cups on the sides of the head, mic arm on the left.
-    for x0 in (34, 88):
-        d.rounded_rectangle((x0, 29, x0 + 6, 45), radius=3, fill=1)
-    d.line((37, 45, 39, 53, 45, 57), fill=1, width=2)
-    d.ellipse((44, 54, 49, 59), fill=1)
-
-
-def _eye(d, cx, cy, w, h):
-    r = min(w, h) // 3
-    d.rounded_rectangle((cx - w // 2, cy - h // 2, cx + w // 2, cy + h // 2), radius=r, fill=1)
+    # Hair ties at the roots of the tails.
+    for tie in ([(33, 6), (38, 3), (41, 10), (36, 13)],):
+        d.polygon(tie, fill=0, outline=1)
+        d.polygon(_mirror(tie), fill=0, outline=1)
+    return img
 
 
-def _sparkly_eye(d, cx, cy, w, h):
-    """Round eye with a big and a small highlight."""
-    d.ellipse((cx - w // 2, cy - h // 2, cx + w // 2, cy + h // 2), fill=1)
-    d.ellipse((cx - w // 2 + 2, cy - h // 2 + 2, cx - w // 2 + 6, cy - h // 2 + 6), fill=0)
-    d.point((cx + 2, cy + h // 2 - 4), fill=0)
-    d.point((cx + 3, cy + h // 2 - 4), fill=0)
+def _eye(d, cx, cy, open_=1.0):
+    """Big round chibi eye: dark inside, a thick lash on top, a lit lower half and a sparkle."""
+    h = max(2, round(7 * open_))
+    d.ellipse((cx - 5, cy - h, cx + 5, cy + 6), outline=1)
+    d.arc((cx - 5, cy - h, cx + 5, cy + 6), start=200, end=340, fill=1, width=2)   # lash
+    d.line((cx + 4, cy - h + 1, cx + 7, cy - h - 1), fill=1)                       # flick
+    d.chord((cx - 5, cy - 1, cx + 5, cy + 6), start=0, end=180, fill=1)            # lower half
+    if h >= 5:
+        d.rectangle((cx - 3, cy - h + 3, cx - 2, cy - h + 4), fill=1)              # sparkle
 
 
 def _blush(d, dx):
-    for cx in (EYE_X[0] - 5 + dx, EYE_X[1] + 5 + dx):
-        for i in range(2):                                            # //
-            d.line((cx - 2 + 3 * i, 46, cx + 3 * i, 43), fill=1)
+    for cx in (EYE_X[0] - 1 + dx, EYE_X[1] + 1 + dx):
+        for i in range(3):
+            d.point((cx - 3 + 3 * i, 50), fill=1)
 
 
 def _cat_mouth(d, cx, cy):
     """A little "w" mouth."""
-    d.arc((cx - 5, cy - 3, cx + 1, cy + 2), start=0, end=180, fill=1)
-    d.arc((cx - 1, cy - 3, cx + 5, cy + 2), start=0, end=180, fill=1)
-
-
-def _smile(d, cx, cy, w, h, width=2):
-    d.arc((cx - w // 2, cy - h, cx + w // 2, cy + h), start=20, end=160, fill=1, width=width)
+    d.line((cx - 3, cy - 1, cx - 1, cy + 1, cx, cy, cx + 1, cy + 1, cx + 3, cy - 1), fill=1)
 
 
 def render(expression="normal", look=0, blink=False):
     """look: -1 left, 0 ahead, 1 right. blink: eyes closed for this frame."""
-    img = Image.new("1", (W, H), 0)
-    _head(img)
+    global _HAIR
+    if _HAIR is None:
+        _HAIR = _hair()
+    img = _HAIR.copy()
     d = ImageDraw.Draw(img)
     dx = int(look * LOOK_SHIFT)
-    m = HEAD_X + dx                                   # mouth centre
+    m = 64 + dx                                       # mouth centre
+    ex = [x + dx for x in EYE_X]
 
     if expression == "happy":                   # ^ ^ eyes, blush, open smile
-        for x in EYE_X:
-            d.arc((x - 6 + dx, EYE_Y - 4, x + 6 + dx, EYE_Y + 6), start=200, end=340, fill=1, width=2)
+        for x in ex:
+            d.line((x - 4, EYE_Y + 2, x, EYE_Y - 2, x + 4, EYE_Y + 2), fill=1, width=2)
         _blush(d, dx)
-        d.chord((m - 5, MOUTH_Y - 4, m + 5, MOUTH_Y + 4), start=0, end=180, fill=1)
+        d.chord((m - 4, MOUTH_Y - 3, m + 4, MOUTH_Y + 4), start=0, end=180, fill=1)
         return img
 
     if blink:                                   # closed eyes: little smiling curves
-        for x in EYE_X:
-            d.arc((x - 6 + dx, EYE_Y - 4, x + 6 + dx, EYE_Y + 3), start=20, end=160, fill=1, width=2)
+        for x in ex:
+            d.arc((x - 5, EYE_Y - 3, x + 5, EYE_Y + 3), start=20, end=160, fill=1, width=2)
         _blush(d, dx)
         _cat_mouth(d, m, MOUTH_Y)
         return img
 
-    if expression == "listening":               # bigger sparkly eyes, little "o" mouth
+    if expression == "listening":               # wide eyes, little "o" mouth
+        for x in ex:
+            _eye(d, x, EYE_Y, 1.2)
+        d.ellipse((m - 2, MOUTH_Y - 2, m + 2, MOUTH_Y + 3), outline=1)
+    elif expression == "thinking":              # eyes glance up and to the side, flat mouth
         for x in EYE_X:
-            _sparkly_eye(d, x + dx, EYE_Y, EYE_W + 2, EYE_H + 2)
-        d.ellipse((m - 3, MOUTH_Y - 2, m + 3, MOUTH_Y + 4), outline=1)
-    elif expression == "thinking":              # eyes up and to the side, flat mouth
-        for x in EYE_X:
-            _sparkly_eye(d, x + 3, EYE_Y - 2, EYE_W - 2, EYE_H - 3)
-        d.line((m - 4, MOUTH_Y + 1, m + 4, MOUTH_Y + 1), fill=1)
-    elif expression == "confused":              # one squinting eye, crooked mouth
-        _sparkly_eye(d, EYE_X[0] + dx, EYE_Y, EYE_W, EYE_H)
-        d.line((EYE_X[1] - 5 + dx, EYE_Y - 2, EYE_X[1] + 5 + dx, EYE_Y + 1), fill=1, width=2)
-        d.line((m - 5, MOUTH_Y + 2, m, MOUTH_Y, m + 5, MOUTH_Y + 2), fill=1)
-    elif expression == "scared":                # wide eyes, tiny pupils, wobbly mouth
-        for x in EYE_X:
-            d.ellipse((x - 7 + dx, EYE_Y - 8, x + 7 + dx, EYE_Y + 8), outline=1)
-            d.ellipse((x - 2 + dx, EYE_Y - 2, x + 2 + dx, EYE_Y + 2), fill=1)
-        d.line([(m - 6 + 2 * i, MOUTH_Y + (1 if i % 2 else -1)) for i in range(7)], fill=1)
-    elif expression == "surprised":             # raised brows, round eyes, "O" mouth
-        for x in EYE_X:
-            _sparkly_eye(d, x + dx, EYE_Y + 1, EYE_W, EYE_H)
-            d.arc((x - 5 + dx, EYE_Y - 12, x + 5 + dx, EYE_Y - 6), start=200, end=340, fill=1)
+            _eye(d, x + 2, EYE_Y - 1, 0.8)
+        d.line((m - 3, MOUTH_Y, m + 3, MOUTH_Y), fill=1)
+    elif expression == "confused":              # one eye squinting, crooked mouth
+        _eye(d, ex[0], EYE_Y)
+        d.line((ex[1] - 5, EYE_Y - 1, ex[1] + 5, EYE_Y + 2), fill=1, width=2)
+        d.line((m - 4, MOUTH_Y + 1, m, MOUTH_Y - 1, m + 4, MOUTH_Y + 1), fill=1)
+    elif expression == "scared":                # wide empty eyes with tiny pupils, wobbly mouth
+        for x in ex:
+            d.ellipse((x - 5, EYE_Y - 7, x + 5, EYE_Y + 6), outline=1)
+            d.rectangle((x - 1, EYE_Y - 1, x + 1, EYE_Y + 1), fill=1)
+        d.line([(m - 5 + 2 * i, MOUTH_Y + (1 if i % 2 else -1)) for i in range(6)], fill=1)
+    elif expression == "surprised":             # wide eyes, "O" mouth
+        for x in ex:
+            _eye(d, x, EYE_Y, 1.3)
         d.ellipse((m - 3, MOUTH_Y - 3, m + 3, MOUTH_Y + 4), fill=1)
-    elif expression == "curious":               # extra big sparkly eyes, blush, tiny smile
-        for x in EYE_X:
-            _sparkly_eye(d, x + dx, EYE_Y, EYE_W + 3, EYE_H + 2)
+    elif expression == "curious":               # wide sparkly eyes, blush, tiny smile
+        for x in ex:
+            _eye(d, x, EYE_Y, 1.25)
         _blush(d, dx)
-        _smile(d, m, MOUTH_Y, 6, 2, width=1)
-    elif expression == "sleepy":                # heavy eyelids: top half of each eye covered
-        for x in EYE_X:
-            _eye(d, x + dx, EYE_Y, EYE_W, EYE_H)
-            d.rectangle((x - EYE_W // 2 + dx - 1, EYE_Y - EYE_H // 2 - 1, x + EYE_W // 2 + dx + 1, EYE_Y + 1), fill=0)
-            d.line((x - EYE_W // 2 + dx, EYE_Y + 1, x + EYE_W // 2 + dx, EYE_Y + 1), fill=1)
-        d.line((m - 3, MOUTH_Y + 1, m + 3, MOUTH_Y + 1), fill=1)
-    else:                                       # normal: sparkly eyes, blush, cat mouth
-        for x in EYE_X:
-            _sparkly_eye(d, x + dx, EYE_Y, EYE_W, EYE_H)
+        d.arc((m - 3, MOUTH_Y - 3, m + 3, MOUTH_Y + 1), start=20, end=160, fill=1)
+    elif expression == "sleepy":                # half-closed eyes, flat little mouth
+        for x in ex:
+            _eye(d, x, EYE_Y + 2, 0.35)
+        d.line((m - 2, MOUTH_Y, m + 2, MOUTH_Y), fill=1)
+    else:                                       # normal: big eyes, blush, cat mouth
+        for x in ex:
+            _eye(d, x, EYE_Y)
         _blush(d, dx)
         _cat_mouth(d, m, MOUTH_Y)
     return img

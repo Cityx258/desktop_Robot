@@ -9,7 +9,8 @@ Controls:
                                      or a question ("what is a comet"), answered on the screen
     hand in front of the robot 1 s   hands-free voice command: talk, then hand in front
                                      again for 1 s to finish (ultrasonic sensor)
-    MQTT robot/NAME/cmd              roam | stop | spin | dance
+    MQTT robot/NAME/cmd              roam | stop | spin | dance | forward | back | left | right
+    MQTT robot/NAME/say              a typed phrase, handled as if spoken (web/ remote)
 
 Table edge: the TCRT5000 sits well behind the front, so the moment it sees no
 table it starts reversing (in its own thread, through the motor guard), then the
@@ -48,6 +49,14 @@ log = logging.getLogger("robot")
 
 TICK = 0.1
 
+# Remote driving (web/): each command is one short move; the page repeats it while held.
+DRIVE_MOVES = {
+    "forward": (config.ROAM_SPEED, config.ROAM_SPEED),
+    "back": (-config.ROAM_SPEED, -config.ROAM_SPEED),
+    "left": (-config.TURN_SPEED, config.TURN_SPEED),
+    "right": (config.TURN_SPEED, -config.TURN_SPEED),
+}
+
 
 def _optional(name, factory):
     """Start a piece of hardware, or log why not and carry on without it."""
@@ -83,6 +92,10 @@ class Robot:
         self._low_count = 0
         self._show = []               # spin / dance moves: (left, right, end_time)
         self._next_dance = float("inf")   # when it next dances by itself (set when roaming starts)
+        self._show_kind = None        # spin | dance | drive | wiggle (what _show is doing)
+        self._escape_kind = None      # edge | obstacle (what _escape is running from)
+        self._last_activity = time.monotonic()   # for falling asleep when ignored
+        self._asleep = False
         self._flash = (None, 0.0)     # (led color, until)
 
         self.drive = Drive()          # required: no motors, no robot
@@ -108,7 +121,8 @@ class Robot:
         self.recorder = _optional("Microphone", voice.Recorder)
         self.speaker = _optional("Speaker", Speaker)
         self.button = _optional("Button", self._setup_button)
-        self.link = Link(on_command=lambda c: self.commands.put(("robot", c)))
+        self.link = Link(on_command=lambda c: self.commands.put(("robot", c)),
+                         on_say=self._typed)
 
         self._battery_reading = (None, None, None)
         if self.recorder:
@@ -181,9 +195,18 @@ class Robot:
         self.busy = "thinking"
         threading.Thread(target=self._understand, args=(wav,), daemon=True).start()
 
-    def _understand(self, wav):
+    def _typed(self, text):
+        """A phrase typed on the remote (paho thread): handle it like a spoken one."""
+        if self.busy:
+            log.info("Busy (%s), ignoring typed %r", self.busy, text)
+            return
+        self.busy = "thinking"
+        threading.Thread(target=self._understand, args=(None, text), daemon=True).start()
+
+    def _understand(self, wav, text=None):
         try:
-            text = voice.transcribe(wav)
+            if text is None:
+                text = voice.transcribe(wav)
             if not text:
                 log.info("Heard nothing understandable")
                 self.commands.put(("unknown", ""))
@@ -252,6 +275,7 @@ class Robot:
             else:
                 self.drive.set(0, 0)
 
+            self._check_sleep(now)
             if now >= next_battery:
                 next_battery = now + config.BATTERY_CHECK_EVERY
                 self._check_battery()
@@ -281,6 +305,7 @@ class Robot:
                 sign = random.choice((1, -1))
                 end_back = now + config.EDGE_BACKUP_TIME
                 self._escape = [(-b, -b, end_back), (sign * t, -sign * t, end_back + turn)]
+                self._escape_kind = "edge"
         elif not edge and self._edge_seen:
             log.info("Table again")
         self._edge_seen = edge
@@ -299,6 +324,8 @@ class Robot:
             log.debug("distance read failed: %s", e)
             return
         near = cm < config.NEAR_CM
+        if cm < config.CURIOUS_CM:
+            self._last_activity = now                  # someone's around: stay awake
 
         # What the sensor saw just before now, to tell a hand from a wall.
         while self._distances and now - self._distances[0][0] > 1.0:
@@ -325,9 +352,11 @@ class Robot:
                 self._show = []
                 b, t = config.EDGE_BACKUP_SPEED, config.TURN_SPEED
                 sign = random.choice((1, -1))
-                end_back = now + config.OBSTACLE_BACKUP_TIME
-                self._escape = [(-b, -b, end_back),
+                end_surprise = now + config.OBSTACLE_SURPRISE_TIME
+                end_back = end_surprise + config.OBSTACLE_BACKUP_TIME
+                self._escape = [(0, 0, end_surprise), (-b, -b, end_back),
                                 (sign * t, -sign * t, end_back + random.uniform(*config.EDGE_TURN_TIME))]
+                self._escape_kind = "obstacle"
         elif not near:
             self._gesture_armed = True                 # cleared: the next gesture counts
             if self._hand:
@@ -358,6 +387,32 @@ class Robot:
             else:
                 self._think(wav)
 
+    def _wiggle(self, now):
+        """Happy little left-right twitch (only if nothing else is moving it)."""
+        if self._show or self._escape or self.busy:
+            return
+        w, end = config.WIGGLE_SPEED, now
+        self._show = []
+        for sign in (1, -1, 1, -1):
+            end += config.WIGGLE_TIME
+            self._show.append((sign * w, -sign * w, end))
+        self._show_kind = "wiggle"
+
+    def _check_sleep(self, now):
+        """Fall asleep after SLEEP_AFTER s stopped and ignored; wake up happy."""
+        if self.mode != "idle" or self.busy or self._show or self._escape or self._hand:
+            self._last_activity = now
+        asleep = now - self._last_activity > config.SLEEP_AFTER
+        if asleep and not self._asleep:
+            log.info("Nobody around: falling asleep")
+        elif self._asleep and not asleep:
+            log.info("Waking up")
+            self._flash = ("ok", now + 1.5)            # happy face to say hi
+        self._asleep = asleep
+
+    def _distance_cm(self):
+        return self._distances[-1][1] if self._distances else None
+
     def _schedule_dance(self, now):
         every = config.RANDOM_DANCE_EVERY
         self._next_dance = now + random.uniform(*every) if every else float("inf")
@@ -377,6 +432,7 @@ class Robot:
             except queue.Empty:
                 return
             kind = cmd[0]
+            self._last_activity = now
             if kind == "toggle":
                 cmd = ("robot", "stop" if self.mode == "roam" else "roam")
                 kind = "robot"
@@ -402,7 +458,13 @@ class Robot:
                     log.info("Spinning")
                     t = config.TURN_SPEED
                     self._show = [(t, -t, now + config.SPIN_TIME)]
+                    self._show_kind = "spin"
                     self.roamer.reset()
+                elif action in DRIVE_MOVES:
+                    left, right = DRIVE_MOVES[action]
+                    self._show = [(left, right, now + config.REMOTE_MOVE_TIME)]
+                    self._show_kind = "drive"
+                    continue                           # no LED flash: it repeats while held
                 elif action == "dance":
                     log.info("Dancing")
                     t, end = config.TURN_SPEED, now
@@ -411,6 +473,7 @@ class Robot:
                         for sign in (1, -1):
                             end += config.DANCE_MOVE_TIME
                             self._show.append((sign * t, -sign * t, end))
+                    self._show_kind = "dance"
                     self.roamer.reset()
                 else:
                     log.warning("Unknown robot command %r", action)
@@ -423,6 +486,8 @@ class Robot:
                 if sent:
                     log.info("Sent          %s/set = %s", prefix, payload)
                 self._flash = ("ok" if sent else "offline", now + 1)
+                if sent:
+                    self._wiggle(now)
             elif kind == "answer":
                 _, text, ok = cmd
                 log.info("Answer        %s", text)
@@ -432,6 +497,8 @@ class Robot:
                 if self.speaker:
                     self.speaker.say(text)
                 self._flash = ("ok" if ok else "error", now + 1)
+                if ok:
+                    self._wiggle(now)
             elif kind == "unknown":
                 if cmd[1]:
                     log.info("Didn't understand %r. Try: roam, stop, spin, dance, turn on the %s",
@@ -505,8 +572,13 @@ class Robot:
             color = "hand"                               # a hand is seen: hold it there
         elif self.busy:
             color = self.busy
+        elif self._show and self._show_kind == "dance":
+            color = "miku" if int(now * 4) % 2 else "pink"   # party lights
         elif now >= until:
-            color = "roam" if self.mode == "roam" else "idle" if self.link.connected else "offline"
+            if self._asleep:
+                color = "sleep"
+            else:
+                color = "roam" if self.mode == "roam" else "idle" if self.link.connected else "offline"
         if color != getattr(self, "_led_color", None):
             self._led_color = color
             self.leds.color(color)
@@ -519,15 +591,17 @@ class Robot:
         if self.busy:
             expression = self.busy                       # listening / thinking
         elif self._escape:
-            expression = "confused"
+            expression = "surprised" if self._escape_kind == "obstacle" else "confused"
         elif self._shivering():
             expression = "scared"
             look = 0.2 if int(now * 10) % 2 else -0.2   # eyes tremble (2 px each way)
         elif now < until and flash in ("ok", "error", "offline"):
             expression = "happy" if flash == "ok" else "confused"
-        elif self._show:
+        elif self._show and self._show_kind != "drive":
             expression = "happy"
-        elif self.battery_low:
+        elif self._hand or (self.mode == "idle" and (self._distance_cm() or 999) < config.CURIOUS_CM):
+            expression = "curious"                       # something close: big curious eyes
+        elif self._asleep or self.battery_low:
             expression = "sleepy"
         else:
             expression = "normal"

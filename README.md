@@ -24,6 +24,7 @@ each other, use the hotspot.
 | `pi/setup_pi.sh`, `pi/requirements.txt` | Pi | One-time install for the robot |
 | `pi/robot.conf.example` | Pi | Per-robot settings (name, broker). Copied to `robot.conf` (not committed) |
 | `broker/` | Laptop | `broker.sh` starts/stops the MQTT broker, with `mosquitto-demo.conf` |
+| `web/` | Laptop (browser) | The web remote: drive the robot, change modes, type questions, see its status |
 | `esp32_light/` | ESP32 | Arduino sketch for the lamp. `set_wifi.sh` writes the Wi-Fi into `config.h` |
 | `docs/` | | `RobotProjectInfo.md` (hardware, pin map), `BOM.ods`, `wiring.svg` (LED), `cahierDesCharges.pdf` (old plan, outdated) |
 | `old/` | | Earlier approaches, no longer used: SD card prep + USB networking, the first voice script |
@@ -225,6 +226,27 @@ cleanly (the UPS switch is a hard cut). Thresholds are in `pi/robot/config.py`.
 
 ---
 
+## Part 4: The web remote (`web/`)
+
+A web page to control the robot during a demo: drive it (hold the arrows, or use the arrow
+keys), switch modes (roam, stop, spin, dance), type a question or command as if you had said
+it, turn the light on and off, and watch its status and what it hears.
+
+The browser talks to the broker over WebSockets (port 9001, in `broker/mosquitto-demo.conf`),
+so start the broker first, then serve the page from the laptop:
+
+```bash
+broker/broker.sh start
+python3 -m http.server 8080 -d web        # then open http://localhost:8080
+```
+
+From a phone on the same network, open `http://<laptop IP>:8080`: the page connects to the
+broker on the computer it was loaded from. Change the broker or robot name under
+**Connection settings** at the bottom of the page. The MQTT library is saved in `web/vendor/`,
+so the page works without internet (only the fonts need it).
+
+---
+
 ## Troubleshooting
 
 | Problem | Fix |
@@ -247,7 +269,9 @@ cleanly (the UPS switch is a hard cut). Thresholds are in `pi/robot/config.py`.
 | `home/robot/light/set` | Robot (voice) | `ON`, `OFF`, `TOGGLE` |
 | `home/robot/light/state` | ESP32 | `ON`, `OFF` |
 | `home/robot/status` | ESP32 | `online`, `offline` (offline = ESP32 lost power or Wi-Fi) |
-| `robot/mikubot/cmd` | Anyone | `roam`, `stop`, `spin`, `dance` |
+| `robot/mikubot/cmd` | Anyone | `roam`, `stop`, `spin`, `dance`, and `forward`, `back`, `left`, `right` (one 0.5 s move each) |
+| `robot/mikubot/say` | Anyone (web remote) | A phrase, handled exactly as if it had been spoken |
+| `robot/mikubot/edge`, `robot/mikubot/obstacle` | Robot | Table edge seen / obstacle distance in cm |
 | `robot/mikubot/state` | Robot, every 5 s | JSON: mode, battery, rssi, last phrase heard... |
 | `robot/mikubot/status` | Robot | `online`, `offline` (Last Will) |
 | `robot/mikubot/heard` | Robot | Every phrase it recognised, as text |

@@ -75,6 +75,16 @@ SPIN_TIME = 6.4                   # s for the "spin" command: a full turn (1.6 s
 DANCE_MOVE_TIME = 1.6             # s each way in the "dance" command (about a quarter turn)
 DANCE_REPEATS = 3                 # one way then the other, this many times
 RANDOM_DANCE_EVERY = (60, 180)    # s: while roaming, it dances by itself now and then (None = never)
+REMOTE_MOVE_TIME = 0.5            # s per forward/back/left/right command from the web remote
+
+# ---------------------------------------------------------------------------
+# Personality
+# ---------------------------------------------------------------------------
+WIGGLE_TIME = 0.12                # s per twitch of the happy wiggle (4 twitches)
+WIGGLE_SPEED = 0.6
+OBSTACLE_SURPRISE_TIME = 0.3      # s frozen in surprise before backing away from an obstacle
+CURIOUS_CM = 40                   # something closer than this: big curious eyes
+SLEEP_AFTER = 180                 # s stopped with nobody around before it falls asleep
 
 # Table edge: reverse at once, back up, turn away, then carry on. The sensor is
 # well behind the front of the robot, so back up farther than it went over.

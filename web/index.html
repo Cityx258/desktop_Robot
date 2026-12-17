@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mikubot remote</title>
+  <!-- Same fonts as JamTyper. Without internet the page falls back to system fonts. -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=JetBrains+Mono&family=Noto+Music&family=Zen+Maru+Gothic:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="notes" id="notes" aria-hidden="true"></div>
+
+  <div class="page">
+    <header class="hero">
+      <div class="staff"></div>
+      <div class="hero-row">
+        <span class="clef" aria-hidden="true" style="font-family: 'Noto Music', serif">𝄞</span>
+        <div>
+          <p class="kicker">remote control</p>
+          <h1>mikubot<br><span>at your command</span></h1>
+          <span class="ribbon"></span>
+          <div class="status-pills">
+            <span id="broker-pill" class="kicker off">broker: connecting…</span>
+            <span id="robot-pill" class="kicker off">robot: ?</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="panel">
+        <h2>Status</h2>
+        <dl>
+          <dt>Mode</dt><dd id="st-mode">–</dd>
+          <dt>Doing</dt><dd id="st-busy">–</dd>
+          <dt>Distance</dt><dd id="st-distance">–</dd>
+          <dt>Table edge</dt><dd id="st-edge">–</dd>
+          <dt>Wi-Fi</dt><dd id="st-rssi">–</dd>
+          <dt>Last heard</dt><dd id="st-heard">–</dd>
+        </dl>
+      </section>
+
+      <section class="panel">
+        <h2>Modes</h2>
+        <div class="modes">
+          <button data-cmd="roam">Roam</button>
+          <button data-cmd="stop" class="danger">Stop</button>
+          <button data-cmd="spin" class="secondary">Spin</button>
+          <button data-cmd="dance" class="secondary">Dance ♪</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Drive <small>Hold a button, or use the arrow keys. Space stops.</small></h2>
+        <div class="pad">
+          <button class="drive" data-drive="forward" style="grid-area: up" aria-label="Forward">▲</button>
+          <button class="drive" data-drive="left" style="grid-area: left" aria-label="Left">◀</button>
+          <button data-cmd="stop" class="danger" style="grid-area: mid" aria-label="Stop">■</button>
+          <button class="drive" data-drive="right" style="grid-area: right" aria-label="Right">▶</button>
+          <button class="drive" data-drive="back" style="grid-area: down" aria-label="Back">▼</button>
+        </div>
+        <p class="hint">The table-edge and obstacle stops still work while you drive.</p>
+      </section>
+
+      <section class="panel">
+        <h2>Say something <small>Handled as if you said it out loud.</small></h2>
+        <form id="say-form">
+          <input id="say-input" type="text" placeholder="what is a comet" autocomplete="off">
+          <button type="submit">Send</button>
+        </form>
+        <div class="chips">
+          <button class="secondary" data-say="what time is it">what time is it</button>
+          <button class="secondary" data-say="what's the weather">what's the weather</button>
+          <button class="secondary" data-say="what is a black hole">what is a black hole</button>
+          <button class="secondary" data-say="what can you do">what can you do</button>
+        </div>
+        <div class="answer" id="answer">The robot's answers show up here, and on its screen.</div>
+      </section>
+
+      <section class="panel">
+        <h2>Light</h2>
+        <div class="modes">
+          <button data-light="ON">On</button>
+          <button data-light="OFF" class="secondary">Off</button>
+        </div>
+        <p class="hint">The light says: <span id="light-state">?</span></p>
+      </section>
+
+      <section class="panel wide">
+        <h2>Activity</h2>
+        <ol id="log"></ol>
+      </section>
+
+      <details class="panel wide" id="settings">
+        <summary>Connection settings</summary>
+        <form id="settings-form">
+          <label>Broker <input id="set-host" type="text"></label>
+          <label>WebSocket port <input id="set-port" type="number"></label>
+          <label>Robot name <input id="set-robot" type="text"></label>
+          <label>Light topic <input id="set-light" type="text"></label>
+          <button type="submit">Save and reconnect</button>
+        </form>
+      </details>
+    </main>
+  </div>
+
+  <script src="vendor/mqtt.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

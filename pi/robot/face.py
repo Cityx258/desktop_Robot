@@ -16,7 +16,8 @@ EYE_X = (46, 82)
 EYE_W, EYE_H = 22, 26
 LOOK_SHIFT = 8                     # pixels the eyes move when looking left/right
 
-EXPRESSIONS = ("normal", "happy", "listening", "thinking", "confused", "sleepy", "scared")
+EXPRESSIONS = ("normal", "happy", "listening", "thinking", "confused", "sleepy", "scared",
+               "surprised", "curious")
 
 
 def _headset(d):
@@ -96,6 +97,16 @@ def render(expression="normal", look=0, blink=False):
             d.ellipse((x - 12 + dx, EYE_Y - 14, x + 12 + dx, EYE_Y + 14), outline=1, width=2)
             d.ellipse((x - 3 + dx, EYE_Y - 3, x + 3 + dx, EYE_Y + 3), fill=1)
         d.line([(54 + dx + 3 * i, 53 + (2 if i % 2 else -1)) for i in range(7)], fill=1, width=2)
+    elif expression == "surprised":             # raised brows, round eyes, "O" mouth
+        for x in EYE_X:
+            _sparkly_eye(d, x + dx, EYE_Y + 2, EYE_W, EYE_H)
+            d.arc((x - 9 + dx, EYE_Y - 20, x + 9 + dx, EYE_Y - 10), start=200, end=340, fill=1, width=2)
+        d.ellipse((59 + dx, 47, 69 + dx, 59), fill=1)
+    elif expression == "curious":               # extra big sparkly eyes, blush, tiny smile
+        for x in EYE_X:
+            _sparkly_eye(d, x + dx, EYE_Y - 1, EYE_W + 6, EYE_H + 4)
+        _blush(d, dx)
+        _smile(d, 64 + dx, 50, 10, 4, width=2)
     elif expression == "sleepy":                # heavy eyelids: top half of each eye covered
         for x in EYE_X:
             _eye(d, x + dx, EYE_Y, EYE_W, EYE_H)

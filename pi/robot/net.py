@@ -6,6 +6,9 @@ Topics (NAME = robot name from robot.conf):
     robot/NAME/heard    -> every recognised phrase, as text (for the broker side to use)
     robot/NAME/answer   -> the answer to a spoken question (also shown on the OLED)
     robot/NAME/cmd      <- roam | stop | spin | dance (same words as the voice commands)
+                           | forward | back | left | right (one short move, for remote driving)
+    robot/NAME/say      <- a phrase, handled exactly as if it had been spoken
+                           ("what time is it", "turn on the light"); used by web/
     <device>/set        -> ON | OFF | TOGGLE        voice device commands (e.g. the lamp)
     <device>/state      <- logged, so you see the device confirm
 
@@ -25,11 +28,14 @@ log = logging.getLogger(__name__)
 
 
 class Link:
-    def __init__(self, on_command):
-        """on_command(str) is called (from paho's thread) for every message on robot/NAME/cmd."""
+    def __init__(self, on_command, on_say=None):
+        """on_command(str) / on_say(str) are called (from paho's thread) for every message
+        on robot/NAME/cmd / robot/NAME/say."""
         self._on_command = on_command
+        self._on_say = on_say
         self.status_topic = f"{config.TOPIC}/status"
         self.cmd_topic = f"{config.TOPIC}/cmd"
+        self.say_topic = f"{config.TOPIC}/say"
 
         c = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=config.ROBOT_NAME)
         if config.MQTT_USER:
@@ -75,6 +81,7 @@ class Link:
         log.info("Connected to broker")
         client.publish(self.status_topic, "online", qos=1, retain=True)
         client.subscribe(self.cmd_topic, qos=1)
+        client.subscribe(self.say_topic, qos=1)
         for prefix in set(config.DEVICES.values()):
             client.subscribe(f"{prefix}/state", qos=1)
 
@@ -89,5 +96,9 @@ class Link:
                 self._on_command(payload.lower())
             except Exception:
                 log.exception("Command %r failed", payload)
+        elif msg.topic == self.say_topic:
+            log.info("Typed phrase: %s", payload)
+            if self._on_say and payload:
+                self._on_say(payload)
         else:
             log.info("Device state  %s = %s", msg.topic, payload)

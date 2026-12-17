@@ -2,9 +2,9 @@
 
     Wikipedia    "what is a black hole", "who is Marie Curie", "tell me about Mars"
     Open-Meteo   "what's the weather", "what's the weather in Paris"
-    (offline)    "what time is it", "what can you do"
+    (offline)    "what time is it", "what can you do", "tell me a joke" (robot/jokes.py)
 
-Answers are short plain ASCII, so they fit the OLED's built-in font.
+Answers are short plain ASCII, so they fit the OLED's font.
 
 Test on a computer (needs internet):
     python -m robot.ask wiki "black hole"
@@ -19,7 +19,7 @@ import unicodedata
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
-from robot import config
+from robot import config, jokes
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +28,7 @@ MAX_ANSWER = 220                  # characters: about 10 screen lines, scrolled
 HEADERS = {"User-Agent": "desktop-robot/1.0 (school project)"}   # Wikipedia asks for one
 
 HELP = ("I can: roam, stop, spin, dance, turn the light on/off, "
-        "tell you what something is, the weather and the time.")
+        "tell you what something is, the weather, the time, and jokes.")
 
 # Open-Meteo weather codes -> a few words.
 WEATHER_CODES = {
@@ -112,6 +112,8 @@ def answer(kind, query=None):
         return time.strftime("It's %H:%M.")
     if kind == "help":
         return HELP
+    if kind == "joke":
+        return jokes.tell()
     try:
         if kind == "weather":
             return weather(query)

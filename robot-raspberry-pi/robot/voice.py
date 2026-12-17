@@ -137,6 +137,7 @@ WEATHER = r"\b(weather|temperature|forecast|how (hot|cold|warm) is it)\b"
 WEATHER_CITY = r"\b(?:in|for|at) ([a-z][a-z .'-]*?)(?: (?:today|now|right now|tomorrow))?$"
 TIME = r"\bwhat time is it\b|\bwhat'?s the time\b|\bwhat is the time\b"
 HELP = r"\bwhat can you do\b|\bwhat do you do\b|\bhelp me\b|^help$"
+JOKE = r"\b(jokes?|make me laugh|something funny|funny story)\b"
 LOOKUP = [
     r"^(?:what|who|where)(?:'s| is| are| was| were) (?:a |an |the )?(.+)$",
     r"^(?:tell me about|search(?: for)?|look up|google|define) (?:a |an |the )?(.+)$",
@@ -149,6 +150,8 @@ def parse_question(text):
         return ("ask", "time", None)
     if re.search(HELP, text):
         return ("ask", "help", None)
+    if re.search(JOKE, text):
+        return ("ask", "joke", None)
     if re.search(WEATHER, text):
         m = re.search(WEATHER_CITY, text)
         return ("ask", "weather", m.group(1).strip() if m else None)

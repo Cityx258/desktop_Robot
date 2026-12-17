@@ -85,16 +85,60 @@ class SH1106:
         self._bus.close()
 
 
-ANSWER_LINES = 5               # text lines on screen at once
+ANSWER_LINES = 4               # text lines on screen at once
 ANSWER_FIRST_HOLD = 2.5        # s before the answer starts scrolling
-ANSWER_SCROLL_EVERY = 1.3      # s per line scrolled
+ANSWER_SCROLL_EVERY = 1.5      # s per line scrolled
 ANSWER_END_HOLD = 3.0          # s on the last lines before the face comes back
+FONT_SIZE = 12                 # Aileron (built into Pillow): readable from a distance
+LINE_STEP = 16                 # pixels between text lines (4 lines on 64 px)
+TEXT_WIDTH = W - 1             # pixels a text line may use (drawn from x = 1)
+
+_font = None
+
+
+def font():
+    """Pillow's built-in Aileron at FONT_SIZE, or its tiny bitmap font if FreeType is missing."""
+    global _font
+    if _font is None:
+        from PIL import ImageFont
+        try:
+            _font = ImageFont.load_default(FONT_SIZE)
+        except (TypeError, ImportError, OSError):     # old Pillow or no FreeType
+            _font = ImageFont.load_default()
+    return _font
+
+
+def _width(text):
+    """Drawn width in pixels. Measured by drawing it: in 1-bit mode the font's own
+    measurement comes up a few pixels short, which cut letters off at the edge."""
+    from PIL import Image, ImageDraw
+
+    if not text:
+        return 0
+    img = Image.new("1", (8 * len(text) + 16, 24), 0)
+    ImageDraw.Draw(img).text((0, 0), text, font=font(), fill=1)
+    box = img.getbbox()
+    return box[2] if box else 0
 
 
 def wrap_answer(text):
-    import textwrap
-
-    return textwrap.wrap(text, 21) or [""]
+    """Split text into lines that fit the screen's width (by pixels, not characters)."""
+    lines, line = [], ""
+    for word in text.split():
+        candidate = f"{line} {word}".strip()
+        if _width(candidate) <= TEXT_WIDTH or not line:
+            line = candidate
+        else:
+            lines.append(line)
+            line = word
+        while _width(line) > TEXT_WIDTH and len(line) > 1:   # a single word too long: cut it
+            cut = len(line) - 1
+            while cut > 1 and _width(line[:cut]) > TEXT_WIDTH:
+                cut -= 1
+            lines.append(line[:cut])
+            line = line[cut:]
+    lines.append(line)
+    return lines
 
 
 def answer_window(lines, elapsed):
@@ -112,8 +156,12 @@ def text_image(lines):
 
     img = Image.new("1", (W, H), 0)
     d = ImageDraw.Draw(img)
-    for i, line in enumerate(lines[:5]):
-        d.text((0, i * 12), str(line)[:21], fill=1)
+    lines = [str(l) for l in lines][:5]
+    step = LINE_STEP if len(lines) <= ANSWER_LINES else H // len(lines)
+    for i, line in enumerate(lines):
+        while line and _width(line) > TEXT_WIDTH:          # too wide: trim
+            line = line[:-1]
+        d.text((1, i * step), line, font=font(), fill=1)
     return img
 
 
@@ -141,7 +189,7 @@ class Display:
 
     def show_text(self, lines):
         """Replace the face with up to 5 lines of text (e.g. the low-battery message)."""
-        self._text = tuple(str(l)[:21] for l in lines[:5])
+        self._text = tuple(str(l) for l in lines[:5])
 
     def show_answer(self, text):
         """Show an answer over the face, scrolling if it's long; the face comes back after."""

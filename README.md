@@ -191,6 +191,7 @@ It starts **stopped**: tap the button or say "start roaming" to make it roam (`R
 | "what is a black hole" / "who is Marie Curie" / "tell me about Mars" | Looked up on Wikipedia, answer scrolls on the screen |
 | "what's the weather" / "what's the weather in Paris" | Open-Meteo (city without one: `[weather]` in `robot.conf`) |
 | "what time is it" / "what can you do" | Answered without internet |
+| "tell me a joke" / "make me laugh" | A joke from its repertoire (`robot-raspberry-pi/robot/jokes.py`), no repeats until it has told them all |
 | `mosquitto_pub -h localhost -t robot/mikubot/cmd -m roam` | Same commands from the laptop (`stop`, `spin`, `dance`) |
 | `mosquitto_sub -h localhost -t 'robot/#' -v` | Watch the robot's state, status and what it heard |
 

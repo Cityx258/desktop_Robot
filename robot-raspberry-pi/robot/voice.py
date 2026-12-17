@@ -115,8 +115,6 @@ def transcribe(wav_path):
 # Robot commands. Checked after device commands, so "turn off the light" isn't "stop".
 # Stop first, so "stop roaming" is a stop.
 ROBOT_COMMANDS = [
-    (r"\b(unpause|resume|continue|carry on|keep going)\b", "resume"),   # before stop: "un-pause"
-    (r"\b(pause|hold on)\b", "pause"),
     (r"\b(stop|halt|freeze|stay|sit|wait|be still)\b", "stop"),
     (r"\b(danc\w*|boogie|groove|bust a move|party)\b", "dance"),
     (r"\b(spin\w*|turn around|do a twirl)\b", "spin"),

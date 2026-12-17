@@ -116,6 +116,8 @@ def transcribe(wav_path):
 # Stop first, so "stop roaming" is a stop.
 ROBOT_COMMANDS = [
     (r"\b(stop|halt|freeze|stay|sit|wait|be still)\b", "stop"),
+    # Google writes "uwu" many ways ("UwU", "u w u", "oo woo").
+    (r"\b(uwu|u w u|oo ?woo|owo)\b", "uwu"),
     (r"\b(danc\w*|boogie|groove|bust a move|party)\b", "dance"),
     (r"\b(spin\w*|turn around|do a twirl)\b", "spin"),
     # Google often hears "roam" as "Rome" or "Roman".

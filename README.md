@@ -188,11 +188,12 @@ It starts **stopped**: tap the button or say "start roaming" to make it roam (`R
 | Hand in front of the robot (under 15 cm) for 1 s, talk, hand in front again for 1 s | Same voice command, hands-free (ultrasonic sensor). Purple = hand seen, keep it there. It stops listening by itself after 20 s |
 | "turn on the light" / "turn the light off" | Sent to the ESP32 lamp |
 | "start roaming" / "stop" / "spin" / "dance" | Robot commands (dance: turns one way then the other, 3 times; while roaming it also dances by itself every 1-3 min) |
+| "uwu" | Shows the UwU face for 5 s, nothing else |
 | "what is a black hole" / "who is Marie Curie" / "tell me about Mars" | Looked up on Wikipedia, answer scrolls on the screen |
 | "what's the weather" / "what's the weather in Paris" | Open-Meteo (city without one: `[weather]` in `robot.conf`) |
 | "what time is it" / "what can you do" | Answered without internet |
 | "tell me a joke" / "make me laugh" | A joke from its repertoire (`robot-raspberry-pi/robot/jokes.py`), no repeats until it has told them all |
-| `mosquitto_pub -h localhost -t robot/mikubot/cmd -m roam` | Same commands from the laptop (`stop`, `spin`, `dance`) |
+| `mosquitto_pub -h localhost -t robot/mikubot/cmd -m roam` | Same commands from the laptop (`stop`, `spin`, `dance`, `uwu`) |
 | `mosquitto_sub -h localhost -t 'robot/#' -v` | Watch the robot's state, status and what it heard |
 
 The motors stop while it listens, so their noise doesn't end up in the recording.
@@ -275,7 +276,7 @@ so the page works without internet (only the fonts need it).
 | `home/robot/light/set` | Robot (voice) | `ON`, `OFF`, `TOGGLE` |
 | `home/robot/light/state` | ESP32 | `ON`, `OFF` |
 | `home/robot/status` | ESP32 | `online`, `offline` (offline = ESP32 lost power or Wi-Fi) |
-| `robot/mikubot/cmd` | Anyone | `roam`, `stop`, `spin`, `dance`, and `forward`, `back`, `left`, `right` (one 0.5 s move each) |
+| `robot/mikubot/cmd` | Anyone | `roam`, `stop`, `spin`, `dance`, `uwu`, and `forward`, `back`, `left`, `right` (one 0.5 s move each) |
 | `robot/mikubot/say` | Anyone (web remote) | A phrase, handled exactly as if it had been spoken |
 | `robot/mikubot/edge`, `robot/mikubot/obstacle` | Robot | Table edge seen / obstacle distance in cm |
 | `robot/mikubot/state` | Robot, every 5 s | JSON: mode, battery, rssi, last phrase heard... |

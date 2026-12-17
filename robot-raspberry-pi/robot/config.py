@@ -89,6 +89,7 @@ CURVE_INNER = 0.3                 # inner wheel speed (share of the outer) for f
 WIGGLE_TIME = 0.55                # s each way (longer than RAMP_TIME, so it sways, not twitches)
 WIGGLE_SPEED = 0.45
 WIGGLE_COUNT = 4                  # sways (about 2 s in all)
+UWU_TIME = 5.0                    # s the "uwu" command shows the UwU face
 OBSTACLE_SURPRISE_TIME = 0.3      # s frozen in surprise before backing away from an obstacle
 CURIOUS_CM = 40                   # something closer than this: big curious eyes
 SLEEP_AFTER = 180                 # s stopped with nobody around before it falls asleep

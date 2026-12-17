@@ -1,7 +1,7 @@
 // deskbot web remote: talks to the robot through the MQTT broker, over WebSockets.
 //
 // Robot topics (see pi/robot/net.py):
-//   robot/NAME/cmd     <- roam | stop | spin | dance | forward | back | left | right
+//   robot/NAME/cmd     <- roam | stop | spin | dance | uwu | forward | back | left | right
 //                         | forward-left | forward-right | back-left | back-right
 //   robot/NAME/say     <- a phrase, handled as if it had been spoken
 //   robot/NAME/status  -> online | offline

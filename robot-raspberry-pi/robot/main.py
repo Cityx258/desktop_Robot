@@ -9,7 +9,7 @@ Controls:
                                      or a question ("what is a comet"), answered on the screen
     hand in front of the robot 1 s   hands-free voice command: talk, then hand in front
                                      again for 1 s to finish (ultrasonic sensor)
-    MQTT robot/NAME/cmd              roam | stop | spin | dance | forward | back | left | right
+    MQTT robot/NAME/cmd              roam | stop | spin | dance | uwu | forward | back | left | right
                                      | forward-left | forward-right | back-left | back-right
     MQTT robot/NAME/say              a typed phrase, handled as if spoken (web/ remote)
 
@@ -106,6 +106,7 @@ class Robot:
         self._last_activity = time.monotonic()   # for falling asleep when ignored
         self._asleep = False
         self._flash = (None, 0.0)     # (led color, until)
+        self._uwu_until = 0.0         # the "uwu" command's face shows until then
 
         self.drive = Drive()          # required: no motors, no robot
         self._escape = []             # edge escape moves: (left, right, end_time)
@@ -485,6 +486,10 @@ class Robot:
                     self._show = [(t, -t, now + config.SPIN_TIME)]
                     self._show_kind = "spin"
                     self.roamer.reset()
+                elif action == "uwu":                  # just the face: no move, no LED flash
+                    log.info("UwU")
+                    self._uwu_until = now + config.UWU_TIME
+                    continue
                 elif action in DRIVE_MOVES:
                     left, right = DRIVE_MOVES[action]
                     self._show = [(left, right, now + config.REMOTE_MOVE_TIME)]
@@ -620,6 +625,8 @@ class Robot:
         elif self._scared():
             expression = "scared"
             look = 0.2 if int(now * 10) % 2 else -0.2   # eyes tremble (2 px each way)
+        elif now < self._uwu_until:
+            expression = "uwu"
         elif now < until and flash in ("ok", "error", "offline"):
             expression = "happy" if flash == "ok" else "confused"
         elif self._show and self._show_kind == "dance":

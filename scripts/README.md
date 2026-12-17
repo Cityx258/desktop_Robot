@@ -18,7 +18,7 @@ Run them from anywhere on the laptop, e.g. `scripts/demo-start.sh`.
 | `demo-start.sh` | Start the broker and the web remote (http://localhost:8080), check the robot |
 | `demo-stop.sh` | Stop the web remote and the broker |
 | `watch.sh` | Watch everything the robot says on MQTT: state, what it heard, answers |
-| `send.sh dance` | Send a command: `roam`, `stop`, `spin`, `dance`, `forward`, `back`, `left`, `right` |
+| `send.sh dance` | Send a command: `roam`, `stop`, `spin`, `dance`, `uwu`, `forward`, `back`, `left`, `right` |
 | `say.sh "what time is it"` | Make the robot handle a phrase as if it had heard it |
 | `robot-logs.sh` | Follow the robot program's log live |
 | `robot-ssh.sh` | Open a shell on the robot |

@@ -20,7 +20,8 @@ MOUTH_Y = 50
 LOOK_SHIFT = 5                     # pixels the eyes move when looking left/right
 
 EXPRESSIONS = ("normal", "happy", "listening", "thinking", "confused", "sleepy", "scared",
-               "surprised", "curious", "singing", "singing2")   # singing/singing2: two beats
+               "surprised", "curious", "singing", "singing2",   # singing/singing2: two beats
+               "uwu")
 
 
 def _box(d, box, r, fill=None, outline=None, width=1):
@@ -93,6 +94,13 @@ def _open(d, m, half_w, h):
     d.rectangle((m - half_w, MOUTH_Y - 2, m + half_w, MOUTH_Y - 1), fill=1)
 
 
+def _u(d, cx, cy):
+    """A UwU eye: a thick U."""
+    d.line((cx - 8, cy - 7, cx - 8, cy), fill=1, width=3)
+    d.line((cx + 7, cy - 7, cx + 7, cy), fill=1, width=3)
+    d.arc((cx - 9, cy - 8, cx + 9, cy + 8), start=0, end=180, fill=1, width=3)
+
+
 def _note(d, x, y, double=False):
     """A music note with its head at (x, y): an eighth note, or two beamed ones."""
     d.ellipse((x, y, x + 3, y + 2), fill=1)
@@ -126,6 +134,16 @@ def render(expression="normal", look=0, blink=False):
         _open(d, m, 4, 8 if beat else 5)
         _note(d, 6, 14 if beat else 18, double=not beat)       # notes bob up and down
         _note(d, W - 16, 18 if beat else 14, double=beat)
+        return img
+
+    if expression == "uwu":                     # U U eyes, a little w mouth, blushing cheeks
+        for x in ex:
+            _u(d, x, EYE_Y)
+        d.line((m - 8, MOUTH_Y - 3, m - 4, MOUTH_Y + 2, m, MOUTH_Y - 2, m + 4, MOUTH_Y + 2,
+                m + 8, MOUTH_Y - 3), fill=1, width=2)
+        for x in (ex[0] - 14, ex[1] + 6):       # /// blush, outside the eyes
+            for i in range(3):
+                d.line((x + 3 * i, EYE_Y + 16, x + 3 * i + 3, EYE_Y + 12), fill=1)
         return img
 
     if blink:                                   # shutters down

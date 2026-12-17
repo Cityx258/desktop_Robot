@@ -183,13 +183,13 @@ It starts **stopped**: tap the button or say "start roaming" to make it roam (`R
 |---|---|
 | Tap the ReSpeaker button | Start / stop roaming (LEDs dim green while roaming) |
 | Hold the button, talk, release | Voice command. Blue = listening, amber = thinking, green = done, red = not understood |
-| Hand in front of the robot (under 15 cm) for 1 s, talk, hand in front again for 1 s | Same voice command, hands-free (ultrasonic sensor). It stops listening by itself after 20 s |
+| Hand in front of the robot (under 15 cm) for 1 s, talk, hand in front again for 1 s | Same voice command, hands-free (ultrasonic sensor). Purple = hand seen, keep it there. It stops listening by itself after 20 s |
 | "turn on the light" / "turn the light off" | Sent to the ESP32 lamp |
-| "start roaming" / "stop" / "spin" | Robot commands |
+| "start roaming" / "stop" / "spin" / "dance" | Robot commands (dance: turns one way then the other, 3 times) |
 | "what is a black hole" / "who is Marie Curie" / "tell me about Mars" | Looked up on Wikipedia, answer scrolls on the screen |
 | "what's the weather" / "what's the weather in Paris" | Open-Meteo (city without one: `[weather]` in `robot.conf`) |
 | "what time is it" / "what can you do" | Answered without internet |
-| `mosquitto_pub -h localhost -t robot/mikubot/cmd -m roam` | Same commands from the laptop (`stop`, `spin`) |
+| `mosquitto_pub -h localhost -t robot/mikubot/cmd -m roam` | Same commands from the laptop (`stop`, `spin`, `dance`) |
 | `mosquitto_sub -h localhost -t 'robot/#' -v` | Watch the robot's state, status and what it heard |
 
 The motors stop while it listens, so their noise doesn't end up in the recording.
@@ -215,7 +215,7 @@ over the edge, it waits. A loose D0 wire reads as an edge, so the robot refuses 
 Test the sensor alone: `.venv/bin/python -m robot.hw.edge`. If "edge" and "table" are swapped,
 set `EDGE_LEVEL = 0` in `pi/robot/config.py`.
 
-Purple LEDs = no broker: the robot keeps roaming and obeying "roam/stop/spin" anyway.
+Purple LEDs = no broker: the robot keeps roaming and obeying "roam/stop/spin/dance" anyway.
 
 Motor speed-ups ramp over 0.25 s so the single battery doesn't brown out the Pi.
 Below 15 % battery the robot stops roaming; below 5 % (or 3.4 V) it shuts the Pi down
@@ -245,7 +245,7 @@ cleanly (the UPS switch is a hard cut). Thresholds are in `pi/robot/config.py`.
 | `home/robot/light/set` | Robot (voice) | `ON`, `OFF`, `TOGGLE` |
 | `home/robot/light/state` | ESP32 | `ON`, `OFF` |
 | `home/robot/status` | ESP32 | `online`, `offline` (offline = ESP32 lost power or Wi-Fi) |
-| `robot/mikubot/cmd` | Anyone | `roam`, `stop`, `spin` |
+| `robot/mikubot/cmd` | Anyone | `roam`, `stop`, `spin`, `dance` |
 | `robot/mikubot/state` | Robot, every 5 s | JSON: mode, battery, rssi, last phrase heard... |
 | `robot/mikubot/status` | Robot | `online`, `offline` (Last Will) |
 | `robot/mikubot/heard` | Robot | Every phrase it recognised, as text |

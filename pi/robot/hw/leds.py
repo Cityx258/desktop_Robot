@@ -11,11 +11,12 @@ COLORS = {
     "off": (0, 0, 0),
     "idle": (0, 0, 0),
     "roam": (0, 40, 0),          # dim green
+    "hand": (160, 0, 255),       # bright purple: hand seen, keep it there 1 s
     "listening": (0, 0, 255),    # blue: talk now
     "thinking": (255, 140, 0),   # amber: recognising
     "ok": (0, 255, 0),
     "error": (255, 0, 0),
-    "offline": (60, 0, 60),      # purple: no broker
+    "offline": (60, 0, 60),      # dim purple: no broker
     "purple": (120, 0, 120),
     "amber": (255, 140, 0),
     "green": (0, 255, 0),

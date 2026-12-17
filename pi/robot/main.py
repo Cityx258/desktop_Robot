@@ -9,7 +9,7 @@ Controls:
                                      or a question ("what is a comet"), answered on the screen
     hand in front of the robot 1 s   hands-free voice command: talk, then hand in front
                                      again for 1 s to finish (ultrasonic sensor)
-    MQTT robot/NAME/cmd              roam | stop | spin
+    MQTT robot/NAME/cmd              roam | stop | spin | dance
 
 Table edge: the TCRT5000 cuts forward motion the moment it sees no table (in its
 own thread, through the motor guard), then the main loop backs up and turns away.
@@ -78,7 +78,7 @@ class Robot:
         self.heard = ""
         self.battery_low = False
         self._low_count = 0
-        self._spin_until = 0.0
+        self._show = []               # spin / dance moves: (left, right, end_time)
         self._flash = (None, 0.0)     # (led color, until)
 
         self.drive = Drive()          # required: no motors, no robot
@@ -214,8 +214,9 @@ class Robot:
             elif self._escape:
                 left, right, _ = self._escape[0]
                 self.drive.set(left, right)
-            elif now < self._spin_until:
-                self.drive.set(config.TURN_SPEED, -config.TURN_SPEED)
+            elif self._next_show_move(now):
+                left, right, _ = self._show[0]
+                self.drive.set(left, right)
             elif self.mode == "roam":
                 self.roamer.tick()
             else:
@@ -243,8 +244,8 @@ class Robot:
             log.warning("Table edge")
             self.link.publish(f"{config.TOPIC}/edge", "edge")
             self._flash = ("error", now + 1.5)
-            if (self.mode == "roam" or now < self._spin_until) and not self.busy:
-                self._spin_until = 0
+            if (self.mode == "roam" or self._show) and not self.busy:
+                self._show = []
                 b, t = config.EDGE_BACKUP_SPEED, config.TURN_SPEED
                 turn = random.uniform(*config.EDGE_TURN_TIME)
                 sign = random.choice((1, -1))
@@ -281,7 +282,7 @@ class Robot:
             self._near_since = now
             sudden = (any(d >= config.NEAR_CM + config.SUDDEN_JUMP_CM for d, _ in recent)
                       and not any(turning for _, turning in recent))
-            moving_on = self.mode == "roam" or self._escape or now < self._spin_until
+            moving_on = self.mode == "roam" or self._escape or self._show
             if self.busy:
                 pass                                   # already listening or thinking
             elif sudden or not moving_on:
@@ -291,7 +292,7 @@ class Robot:
                 log.warning("Obstacle at %.0f cm: turning away", cm)
                 self.link.publish(f"{config.TOPIC}/obstacle", f"{cm:.0f}")
                 self._flash = ("error", now + 1.5)
-                self._spin_until = 0
+                self._show = []
                 b, t = config.EDGE_BACKUP_SPEED, config.TURN_SPEED
                 sign = random.choice((1, -1))
                 end_back = now + config.OBSTACLE_BACKUP_TIME
@@ -327,6 +328,14 @@ class Robot:
             else:
                 self._think(wav)
 
+    def _next_show_move(self, now):
+        """Drop finished spin/dance moves. True while one is still going."""
+        while self._show and now >= self._show[0][2]:
+            self._show.pop(0)
+            if not self._show:
+                self.roamer.reset()                    # carry on roaming with a fresh plan
+        return bool(self._show)
+
     def _handle_commands(self, now):
         while True:
             try:
@@ -351,12 +360,22 @@ class Robot:
                 elif action == "stop":
                     log.info("Stopping")
                     self.mode = "idle"
-                    self._spin_until = 0
+                    self._show = []
                     self._escape = []
                     self.drive.stop()
                 elif action == "spin":
                     log.info("Spinning")
-                    self._spin_until = now + config.SPIN_TIME
+                    t = config.TURN_SPEED
+                    self._show = [(t, -t, now + config.SPIN_TIME)]
+                    self.roamer.reset()
+                elif action == "dance":
+                    log.info("Dancing")
+                    t, end = config.TURN_SPEED, now
+                    self._show = []
+                    for _ in range(config.DANCE_REPEATS):      # one way, then the other
+                        for sign in (1, -1):
+                            end += config.DANCE_MOVE_TIME
+                            self._show.append((sign * t, -sign * t, end))
                     self.roamer.reset()
                 else:
                     log.warning("Unknown robot command %r", action)
@@ -380,8 +399,11 @@ class Robot:
                 self._flash = ("ok" if ok else "error", now + 1)
             elif kind == "unknown":
                 if cmd[1]:
-                    log.info("Didn't understand %r. Try: roam, stop, spin, turn on the %s",
+                    log.info("Didn't understand %r. Try: roam, stop, spin, dance, turn on the %s",
                              cmd[1], next(iter(config.DEVICES)))
+                if self.display:                       # show what it heard, so you can tell
+                    self.display.show_answer(f'Heard "{cmd[1]}": not a command' if cmd[1]
+                                             else "Didn't catch that")
                 self._flash = ("error", now + 1)
 
     def _check_battery(self):
@@ -442,7 +464,11 @@ class Robot:
         if not self.leds:
             return
         color, until = self._flash
-        if self.busy:
+        closing = (self.busy == "listening" and self._listen_source == "sensor"
+                   and self._near and self._gesture_armed)
+        if self._hand or closing:
+            color = "hand"                               # a hand is seen: hold it there
+        elif self.busy:
             color = self.busy
         elif now >= until:
             color = "roam" if self.mode == "roam" else "idle" if self.link.connected else "offline"
@@ -461,7 +487,7 @@ class Robot:
             expression = "confused"
         elif now < until and flash in ("ok", "error", "offline"):
             expression = "happy" if flash == "ok" else "confused"
-        elif now < self._spin_until:
+        elif self._show:
             expression = "happy"
         elif self.battery_low:
             expression = "sleepy"

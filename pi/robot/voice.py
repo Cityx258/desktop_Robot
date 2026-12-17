@@ -116,8 +116,10 @@ def transcribe(wav_path):
 # Stop first, so "stop roaming" is a stop.
 ROBOT_COMMANDS = [
     (r"\b(stop|halt|freeze|stay|sit|wait|be still)\b", "stop"),
+    (r"\b(danc\w*|boogie|groove|bust a move|party)\b", "dance"),
     (r"\b(spin\w*|turn around|do a twirl)\b", "spin"),
-    (r"\b(roam\w*|wander\w*|explor\w*|go around|move around|start moving|let'?s go)\b", "roam"),
+    # Google often hears "roam" as "Rome" or "Roman".
+    (r"\b(roam\w*|rome|roman|wander\w*|explor\w*|go around|move around|start moving|let'?s go)\b", "roam"),
 ]
 
 # Device actions -> payload on <device>/set. "...on"/"...off" at the end covers

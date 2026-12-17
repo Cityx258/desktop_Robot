@@ -71,7 +71,9 @@ ROAM_PAUSE_TIME = (0.2, 0.6)
 ROAM_TURN_TIME = (0.3, 1.0)
 ROAM_REVERSE_CHANCE = 0.1
 ROAM_REVERSE_TIME = (0.4, 0.8)
-SPIN_TIME = 1.6                   # s for the "spin" command (about a full turn, tune it)
+SPIN_TIME = 6.4                   # s for the "spin" command: a full turn (1.6 s was a quarter)
+DANCE_MOVE_TIME = 1.6             # s each way in the "dance" command (about a quarter turn)
+DANCE_REPEATS = 3                 # one way then the other, this many times
 
 # Table edge: stop at once, back up, turn away, then carry on.
 EDGE_BACKUP_TIME = 0.6            # s

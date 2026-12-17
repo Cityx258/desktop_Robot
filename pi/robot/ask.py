@@ -27,7 +27,7 @@ TIMEOUT = 8                       # s per web request
 MAX_ANSWER = 220                  # characters: about 10 screen lines, scrolled
 HEADERS = {"User-Agent": "desktop-robot/1.0 (school project)"}   # Wikipedia asks for one
 
-HELP = ("I can: roam, stop, spin, turn the light on/off, "
+HELP = ("I can: roam, stop, spin, dance, turn the light on/off, "
         "tell you what something is, the weather and the time.")
 
 # Open-Meteo weather codes -> a few words.

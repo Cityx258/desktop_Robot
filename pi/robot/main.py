@@ -82,6 +82,7 @@ class Robot:
         self.battery_low = False
         self._low_count = 0
         self._show = []               # spin / dance moves: (left, right, end_time)
+        self._next_dance = float("inf")   # when it next dances by itself (set when roaming starts)
         self._flash = (None, 0.0)     # (led color, until)
 
         self.drive = Drive()          # required: no motors, no robot
@@ -243,6 +244,10 @@ class Robot:
                 left, right, _ = self._show[0]
                 self.drive.set(left, right)
             elif self.mode == "roam":
+                if now >= self._next_dance:
+                    log.info("Feels like dancing")
+                    self.commands.put(("robot", "dance"))
+                    self._schedule_dance(now)
                 self.roamer.tick()
             else:
                 self.drive.set(0, 0)
@@ -353,6 +358,10 @@ class Robot:
             else:
                 self._think(wav)
 
+    def _schedule_dance(self, now):
+        every = config.RANDOM_DANCE_EVERY
+        self._next_dance = now + random.uniform(*every) if every else float("inf")
+
     def _next_show_move(self, now):
         """Drop finished spin/dance moves. True while one is still going."""
         while self._show and now >= self._show[0][2]:
@@ -382,6 +391,7 @@ class Robot:
                     log.info("Roaming")
                     self.mode = "roam"
                     self.roamer.reset()
+                    self._schedule_dance(now)
                 elif action == "stop":
                     log.info("Stopping")
                     self.mode = "idle"

@@ -185,7 +185,7 @@ It starts **stopped**: tap the button or say "start roaming" to make it roam (`R
 | Hold the button, talk, release | Voice command. Blue = listening, amber = thinking, green = done, red = not understood |
 | Hand in front of the robot (under 15 cm) for 1 s, talk, hand in front again for 1 s | Same voice command, hands-free (ultrasonic sensor). Purple = hand seen, keep it there. It stops listening by itself after 20 s |
 | "turn on the light" / "turn the light off" | Sent to the ESP32 lamp |
-| "start roaming" / "stop" / "spin" / "dance" | Robot commands (dance: turns one way then the other, 3 times) |
+| "start roaming" / "stop" / "spin" / "dance" | Robot commands (dance: turns one way then the other, 3 times; while roaming it also dances by itself every 1-3 min) |
 | "what is a black hole" / "who is Marie Curie" / "tell me about Mars" | Looked up on Wikipedia, answer scrolls on the screen |
 | "what's the weather" / "what's the weather in Paris" | Open-Meteo (city without one: `[weather]` in `robot.conf`) |
 | "what time is it" / "what can you do" | Answered without internet |
@@ -198,8 +198,8 @@ gradually (driving toward a wall) it backs up and turns away; when it drops all 
 (a hand put in front) it waits for the hand gesture instead. Tune `NEAR_CM`,
 `SUDDEN_JUMP_CM` and `SUDDEN_WINDOW` in `pi/robot/config.py`.
 Speech recognition uses Google's service, so **the Pi needs internet** (the hotspot has it).
-The OLED shows the robot's face: it blinks, looks toward its turns while roaming, opens
-its eyes wide while listening, looks up while thinking, smiles when a command worked, looks
+The OLED shows the robot's face, a kawaii face wearing a headset: it blinks, looks toward its turns while roaming, opens
+its eyes wide while listening, looks up while thinking, smiles when a command worked, looks scared at the table edge, looks
 confused when it didn't, and gets sleepy on low battery. Preview on a computer:
 `cd pi && python -m robot.face` (writes `face_preview.png`).
 

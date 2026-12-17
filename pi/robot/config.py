@@ -74,6 +74,7 @@ ROAM_REVERSE_TIME = (0.4, 0.8)
 SPIN_TIME = 6.4                   # s for the "spin" command: a full turn (1.6 s was a quarter)
 DANCE_MOVE_TIME = 1.6             # s each way in the "dance" command (about a quarter turn)
 DANCE_REPEATS = 3                 # one way then the other, this many times
+RANDOM_DANCE_EVERY = (60, 180)    # s: while roaming, it dances by itself now and then (None = never)
 
 # Table edge: reverse at once, back up, turn away, then carry on. The sensor is
 # well behind the front of the robot, so back up farther than it went over.
@@ -81,11 +82,13 @@ EDGE_BACKUP_TIME = 1.0            # s
 EDGE_BACKUP_SPEED = 0.7
 EDGE_TURN_TIME = (0.5, 1.0)       # s, random within range
 # While the edge is still seen after backing up (or when put down on / lifted over
-# an edge), the robot shivers: both motors flip back and forth every motor tick
-# (25 times a second), so they rumble without going anywhere. Forward pulses are
+# an edge), the robot shivers: both motors flip back and forth every SHIVER_PULSE,
+# hard enough to shake the robot but too short to drive anywhere. Forward pulses are
 # weaker than backward ones, so if it drifts at all, it drifts away from the edge.
-# If the Pi reboots when it shivers, lower SHIVER_SPEED.
-SHIVER_SPEED = 0.5
+# More intense: raise SHIVER_PULSE (0.04-0.1). If the Pi reboots when it shivers,
+# lower SHIVER_SPEED.
+SHIVER_SPEED = 1.0                # full power within MAX_DUTY
+SHIVER_PULSE = 0.06               # s each way (3 motor ticks)
 SHIVER_FORWARD_SHARE = 0.7        # forward pulse strength, as a share of the backward one
 
 # ---------------------------------------------------------------------------

@@ -41,6 +41,7 @@ class Drive:
         self._current = [0.0, 0.0]
         self._shiver = 0.0                      # > 0: rumbling at this speed (see shiver())
         self._shiver_sign = 1
+        self._shiver_ticks = 0
         self._running = True
         self._thread = threading.Thread(target=self._loop, name="motors", daemon=True)
         self._thread.start()
@@ -79,7 +80,7 @@ class Drive:
     def shiver(self, speed):
         """Rumble in place: both wheels flip between back and forward every motor tick.
 
-        speed 0 stops it. Pulses are one tick (20 ms) long, too short to move the robot,
+        speed 0 stops it. Pulses are SHIVER_PULSE long, too short to move the robot,
         and the forward ones are weaker, so it can only drift backward. While shivering,
         set() targets wait, and the rumble ignores block_forward on purpose (it's what
         the robot does at the edge).
@@ -122,10 +123,13 @@ class Drive:
             time.sleep(config.MOTOR_TICK)
             with self._lock:
                 if self._shiver > 0:
-                    self._shiver_sign = -self._shiver_sign
-                    v = self._shiver * (config.SHIVER_FORWARD_SHARE if self._shiver_sign > 0 else -1)
-                    self._current = [v, v]
-                    self._apply()
+                    self._shiver_ticks -= 1
+                    if self._shiver_ticks <= 0:                 # flip direction every SHIVER_PULSE
+                        self._shiver_ticks = max(1, round(config.SHIVER_PULSE / config.MOTOR_TICK))
+                        self._shiver_sign = -self._shiver_sign
+                        v = self._shiver * (config.SHIVER_FORWARD_SHARE if self._shiver_sign > 0 else -1)
+                        self._current = [v, v]
+                        self._apply()
                     continue
                 changed = False
                 for i in (0, 1):

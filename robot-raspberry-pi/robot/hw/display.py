@@ -23,7 +23,7 @@ log = logging.getLogger(__name__)
 W, H = 128, 64
 BLINK_EVERY = (2.5, 6.0)       # s between blinks
 BLINK_LENGTH = 0.15            # s
-TRANSITION_TIME = 0.4          # s: the animated change into and out of these expressions:
+TRANSITION_TIME = 0.8          # s: the animated change into and out of these expressions:
 ANIMATED = ("uwu",)
 FRAME_EVERY = 0.2                  # s: at most 5 screen pictures a second for the web remote
 COLUMN_OFFSET = 2              # SH1106 RAM is 132 wide, the 128 visible columns start at 2
@@ -235,7 +235,9 @@ class Display:
                     self._oled.show(img)
                 except OSError as e:
                     log.warning("OLED write failed: %s", e)
-            if self._frame is not None and self.on_frame and now - self._frame_sent >= FRAME_EVERY:
+            # every frame of a transition goes out, or the remote would show 1 or 2 of them
+            due = now - self._frame_sent >= FRAME_EVERY or t is not None
+            if self._frame is not None and self.on_frame and due:
                 frame, self._frame, self._frame_sent = self._frame, None, now
                 try:
                     self.on_frame(frame.convert("1").tobytes())

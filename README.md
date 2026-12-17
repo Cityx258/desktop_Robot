@@ -262,7 +262,7 @@ so the page works without internet (only the fonts need it).
 | `broker/broker.sh start` says port 1883 is taken | `sudo systemctl disable --now mosquitto` |
 | Upload can't open the port | Close the Serial Monitor; check the `dialout` group (Part 2) |
 | Robot: red LEDs after talking | Not understood: it logs what it heard (`journalctl -fu robot`) |
-| The IP changed (new network) | Update `MQTT_HOST` in `config.h`, re-upload; update `host` in `robot.conf` on the Pi |
+| The IP changed (new network) | The ESP32 finds the laptop by name (`MQTT_HOSTNAME`) by itself; if its serial monitor says `not found`, update `MQTT_HOST` in `config.h` and re-upload. Update `host` in `robot.conf` on the Pi |
 | Robot: `ReSpeaker not found` | Check `dtoverlay=wm8960-soundcard` in `/boot/firmware/config.txt`, reboot, `arecord -l` |
 | Robot: recording is silent | Run `./setup_pi.sh` again on the Pi (sets the mic levels), or `alsamixer -c wm8960soundcard` |
 | Robot: Pi reboots when motors start | Brownout: lower `ROAM_SPEED` or raise `RAMP_TIME` in `robot-raspberry-pi/robot/config.py` |

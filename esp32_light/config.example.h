@@ -5,8 +5,11 @@
 #define WIFI_SSID     "Pixel 9 F.G."
 #define WIFI_PASSWORD "your-wifi-password"
 
-// The laptop's IP on the hotspot (the broker). If ./broker.sh start prints a different
-// one, change it here and upload again.
+// The broker: the laptop's name (its hostname, without .local), looked up every time
+// the ESP32 connects, so it keeps working if the laptop's IP on the hotspot changes.
+// If the name can't be found, MQTT_HOST is used: the laptop's IP as printed by
+// ./broker.sh start.
+#define MQTT_HOSTNAME "cityx258Arch"
 #define MQTT_HOST     "10.27.119.46"
 #define MQTT_PORT     1883
 

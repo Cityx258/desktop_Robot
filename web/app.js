@@ -70,6 +70,7 @@ function onMessage(t, message) {
   const text = message.toString();
   if (t === `${settings.light}/state`) {
     $("light-state").textContent = text;
+    showLight(text === "ON");
     return;
   }
   const name = t.slice(topic("").length);
@@ -136,12 +137,21 @@ document.querySelectorAll("[data-cmd]").forEach((b) =>
   })
 );
 
-document.querySelectorAll("[data-light]").forEach((b) =>
-  b.addEventListener("click", () => {
-    if (client && client.connected) client.publish(`${settings.light}/set`, b.dataset.light, { qos: 1 });
-    log(`Light ${b.dataset.light}`);
-  })
-);
+// One button toggles the light. It follows the state the lamp reports, so it
+// stays right when the light is switched by voice or from another page.
+let lightOn = false;
+function showLight(on) {
+  lightOn = on;
+  const b = $("light-toggle");
+  b.textContent = on ? "Turn off" : "Turn on";
+  b.setAttribute("aria-pressed", String(on));
+  b.classList.toggle("secondary", on);
+}
+$("light-toggle").addEventListener("click", () => {
+  const want = lightOn ? "OFF" : "ON";
+  if (client && client.connected) client.publish(`${settings.light}/set`, want, { qos: 1 });
+  log(`Light ${want}`);
+});
 
 function say(text) {
   text = text.trim();

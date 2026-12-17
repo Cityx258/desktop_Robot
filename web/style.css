@@ -176,6 +176,7 @@ button.danger:hover { background: var(--danger); color: var(--bg); }
 
 .modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
 .modes button { padding: 0.95rem; font-size: 1rem; }
+.light-toggle { width: 100%; padding: 0.95rem; font-size: 1rem; }
 
 .pad {
   display: grid;

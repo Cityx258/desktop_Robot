@@ -17,9 +17,9 @@ COLORS = {
     "ok": (0, 255, 0),
     "error": (255, 0, 0),
     "offline": (60, 0, 60),      # dim purple: no broker
-    "miku": (57, 197, 187),      # teal, while dancing (with pink)
-    "pink": (225, 40, 133),
-    "sleep": (0, 10, 9),         # very dim teal: asleep
+    "party": (90, 80, 255),      # periwinkle, while dancing (with peach)
+    "peach": (255, 110, 60),
+    "sleep": (0, 4, 12),         # very dim blue: asleep
     "purple": (120, 0, 120),
     "amber": (255, 140, 0),
     "green": (0, 255, 0),

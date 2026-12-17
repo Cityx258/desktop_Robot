@@ -18,7 +18,7 @@ JOKES = [
     "Why did the robot cross the road? It was programmed by a chicken.",
     "What do you call a robot that always takes the long way? R2-Detour.",
     "Why did my edge sensor break up with the table? It needed some space.",
-    "What is Miku's favourite vegetable? A leek, of course!",
+    "Why did the robot bring a pencil to the party? To draw a crowd.",
     "Why did the music teacher need a ladder? To reach the high notes.",
     "What has keys but can't open any locks? A piano.",
     "What kind of music do planets like? Neptunes.",

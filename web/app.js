@@ -1,4 +1,4 @@
-// mikubot web remote: talks to the robot through the MQTT broker, over WebSockets.
+// deskbot web remote: talks to the robot through the MQTT broker, over WebSockets.
 //
 // Robot topics (see pi/robot/net.py):
 //   robot/NAME/cmd     <- roam | stop | spin | dance | forward | back | left | right
@@ -99,7 +99,7 @@ function onMessage(t, message) {
 // The robot's OLED: 128x64, 1 bit per pixel, rows of 16 bytes, high bit = leftmost pixel.
 const screen = $("screen").getContext("2d");
 const screenPixels = screen.createImageData(128, 64);
-const LIT = [214, 255, 250];   // pale teal-white, like the real OLED
+const LIT = [228, 238, 255];   // cool white, like a lit OLED pixel
 function drawScreen(bytes) {
   if (bytes.length !== 1024) return;
   const px = screenPixels.data;
@@ -240,25 +240,7 @@ $("settings-form").addEventListener("submit", (e) => {
   settings.robot = $("set-robot").value.trim() || DEFAULTS.robot;
   settings.light = $("set-light").value.trim() || DEFAULTS.light;
   localStorage.setItem("mikubot-remote", JSON.stringify(settings));
-  // Floating music notes in the background, like JamTyper.
-(function floatingNotes() {
-  const glyphs = ["♪", "♫", "♩", "♬"];
-  const box = $("notes");
-  for (let i = 0; i < 14; i++) {
-    const n = document.createElement("span");
-    n.className = "note";
-    n.textContent = glyphs[i % glyphs.length];
-    n.style.left = `${Math.random() * 100}%`;
-    n.style.setProperty("--size", `${16 + Math.random() * 22}px`);
-    n.style.setProperty("--dur", `${14 + Math.random() * 16}s`);
-    n.style.setProperty("--delay", `${-Math.random() * 30}s`);
-    n.style.setProperty("--sway", `${(Math.random() - 0.5) * 120}px`);
-    n.style.setProperty("--alpha", `${0.12 + Math.random() * 0.2}`);
-    box.append(n);
-  }
-})();
-
-connect();
+  connect();
 });
 
 function setPill(id, on, text) {
@@ -277,23 +259,5 @@ function log(text, warn = false) {
   $("log").prepend(li);
   while ($("log").children.length > 100) $("log").lastChild.remove();
 }
-
-// Floating music notes in the background, like JamTyper.
-(function floatingNotes() {
-  const glyphs = ["♪", "♫", "♩", "♬"];
-  const box = $("notes");
-  for (let i = 0; i < 14; i++) {
-    const n = document.createElement("span");
-    n.className = "note";
-    n.textContent = glyphs[i % glyphs.length];
-    n.style.left = `${Math.random() * 100}%`;
-    n.style.setProperty("--size", `${16 + Math.random() * 22}px`);
-    n.style.setProperty("--dur", `${14 + Math.random() * 16}s`);
-    n.style.setProperty("--delay", `${-Math.random() * 30}s`);
-    n.style.setProperty("--sway", `${(Math.random() - 0.5) * 120}px`);
-    n.style.setProperty("--alpha", `${0.12 + Math.random() * 0.2}`);
-    box.append(n);
-  }
-})();
 
 connect();

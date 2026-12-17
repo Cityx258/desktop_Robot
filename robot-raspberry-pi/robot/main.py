@@ -598,7 +598,7 @@ class Robot:
         elif self.busy:
             color = self.busy
         elif self._show and self._show_kind == "dance":
-            color = "miku" if int(now * 4) % 2 else "pink"   # party lights
+            color = "party" if int(now * 4) % 2 else "peach"   # party lights
         elif now >= until:
             if self._asleep:
                 color = "sleep"

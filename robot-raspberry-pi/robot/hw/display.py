@@ -23,6 +23,7 @@ log = logging.getLogger(__name__)
 W, H = 128, 64
 BLINK_EVERY = (2.5, 6.0)       # s between blinks
 BLINK_LENGTH = 0.15            # s
+FRAME_EVERY = 0.2                  # s: at most 5 screen pictures a second for the web remote
 COLUMN_OFFSET = 2              # SH1106 RAM is 132 wide, the 128 visible columns start at 2
 
 
@@ -124,6 +125,12 @@ class Display:
         self._oled = SH1106()
         self._expression, self._look, self._text = "normal", 0, None
         self._answer = None           # (wrapped lines, time shown)
+        # on_frame(bytes): called with each new picture (1024 bytes, 1 bit per pixel, rows
+        # of 16 bytes, high bit = leftmost pixel), at most every FRAME_EVERY s. main.py
+        # publishes it so the web remote can show the screen.
+        self.on_frame = None
+        self._frame = None            # latest picture not sent yet
+        self._frame_sent = 0.0
         self._running = True
         self._thread = threading.Thread(target=self._loop, name="display", daemon=True)
         self._thread.start()
@@ -159,11 +166,19 @@ class Display:
             key = (lines,) if lines else (self._expression, self._look, blink)
             if key != last:
                 last = key
+                img = (text_image(lines) if lines
+                       else self._face.render(self._expression, self._look, blink))
+                self._frame = img
                 try:
-                    self._oled.show(text_image(lines) if lines
-                                    else self._face.render(self._expression, self._look, blink))
+                    self._oled.show(img)
                 except OSError as e:
                     log.warning("OLED write failed: %s", e)
+            if self._frame is not None and self.on_frame and now - self._frame_sent >= FRAME_EVERY:
+                frame, self._frame, self._frame_sent = self._frame, None, now
+                try:
+                    self.on_frame(frame.convert("1").tobytes())
+                except Exception as e:
+                    log.debug("on_frame: %s", e)
             time.sleep(0.05)
 
     def close(self):

@@ -5,6 +5,7 @@ Topics (NAME = robot name from robot.conf):
     robot/NAME/state    -> JSON every few seconds   retained (mode, battery, rssi...)
     robot/NAME/heard    -> every recognised phrase, as text (for the broker side to use)
     robot/NAME/answer   -> the answer to a spoken question (also shown on the OLED)
+    robot/NAME/screen   -> the OLED picture: 1024 bytes, 1 bit per pixel (128x64), retained
     robot/NAME/cmd      <- roam | stop | spin | dance (same words as the voice commands)
                            | forward | back | left | right (one short move, for remote driving)
     robot/NAME/say      <- a phrase, handled exactly as if it had been spoken

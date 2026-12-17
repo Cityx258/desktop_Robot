@@ -229,7 +229,7 @@ cleanly (the UPS switch is a hard cut). Thresholds are in `robot-raspberry-pi/ro
 
 ## Part 4: The web remote (`web/`)
 
-A web page to control the robot during a demo: drive it (hold the arrows, or use the arrow
+A web page to control the robot during a demo: see its screen live, drive it (hold the arrows, or use the arrow
 keys), switch modes (roam, stop, spin, dance), type a question or command as if you had said
 it, turn the light on and off, and watch its status and what it hears.
 
@@ -278,6 +278,7 @@ so the page works without internet (only the fonts need it).
 | `robot/mikubot/status` | Robot | `online`, `offline` (Last Will) |
 | `robot/mikubot/heard` | Robot | Every phrase it recognised, as text |
 | `robot/mikubot/answer` | Robot | The answer to a spoken question |
+| `robot/mikubot/screen` | Robot | The OLED picture (1024 bytes, 1 bit per pixel), shown live by the web remote |
 
 `mikubot` is the `name` in `robot.conf`. More voice-controlled devices: add a line under
 `[devices]` in `robot.conf` (spoken name = topic prefix).

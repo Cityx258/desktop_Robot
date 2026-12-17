@@ -123,6 +123,8 @@ class Robot:
         self.button = _optional("Button", self._setup_button)
         self.link = Link(on_command=lambda c: self.commands.put(("robot", c)),
                          on_say=self._typed)
+        if self.display:                               # mirror the screen on the web remote
+            self.display.on_frame = self._send_screen
 
         self._battery_reading = (None, None, None)
         if self.recorder:
@@ -194,6 +196,11 @@ class Robot:
     def _think(self, wav):
         self.busy = "thinking"
         threading.Thread(target=self._understand, args=(wav,), daemon=True).start()
+
+    def _send_screen(self, frame):
+        """Display thread: publish the screen picture (retained, so the remote shows it at once)."""
+        if self.link.connected:
+            self.link.publish(f"{config.TOPIC}/screen", frame, qos=0, retain=True)
 
     def _typed(self, text):
         """A phrase typed on the remote (paho thread): handle it like a spoken one."""

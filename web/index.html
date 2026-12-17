@@ -31,6 +31,14 @@
     </header>
 
     <main>
+      <section class="panel screen-panel">
+        <h2>Screen <small>What the robot's display shows right now.</small></h2>
+        <div class="oled">
+          <canvas id="screen" width="128" height="64" aria-label="The robot's screen"></canvas>
+          <p id="screen-wait" class="oled-wait">waiting for the robot…</p>
+        </div>
+      </section>
+
       <section class="panel">
         <h2>Status</h2>
         <dl>

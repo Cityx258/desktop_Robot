@@ -6,6 +6,7 @@
 //   robot/NAME/status  -> online | offline
 //   robot/NAME/state   -> JSON (mode, busy, distance_cm, edge, rssi, heard...)
 //   robot/NAME/heard, /answer, /edge, /obstacle -> events for the activity log
+//   robot/NAME/screen  -> the OLED picture: 1024 bytes, 1 bit per pixel, 128x64
 
 "use strict";
 
@@ -61,6 +62,10 @@ function send(name, payload) {
 // Messages from the robot
 // ---------------------------------------------------------------------------
 function onMessage(t, message) {
+  if (t === topic("screen")) {
+    drawScreen(message);
+    return;
+  }
   const text = message.toString();
   if (t === `${settings.light}/state`) {
     $("light-state").textContent = text;
@@ -88,6 +93,27 @@ function onMessage(t, message) {
       log(`Obstacle at ${text} cm, turning away`, true);
       break;
   }
+}
+
+// The robot's OLED: 128x64, 1 bit per pixel, rows of 16 bytes, high bit = leftmost pixel.
+const screen = $("screen").getContext("2d");
+const screenPixels = screen.createImageData(128, 64);
+const LIT = [214, 255, 250];   // pale teal-white, like the real OLED
+function drawScreen(bytes) {
+  if (bytes.length !== 1024) return;
+  const px = screenPixels.data;
+  for (let y = 0; y < 64; y++) {
+    for (let x = 0; x < 128; x++) {
+      const on = (bytes[y * 16 + (x >> 3)] >> (7 - (x & 7))) & 1;
+      const i = (y * 128 + x) * 4;
+      px[i] = on ? LIT[0] : 0;
+      px[i + 1] = on ? LIT[1] : 0;
+      px[i + 2] = on ? LIT[2] : 0;
+      px[i + 3] = 255;
+    }
+  }
+  screen.putImageData(screenPixels, 0, 0);
+  $("screen-wait").hidden = true;
 }
 
 function showState(s) {

@@ -15,10 +15,10 @@ from pathlib import Path
 LEFT_MOTOR_PINS = (5, 6)      # IN1 (29), IN2 (31) -> OUT1/OUT2, motor A
 RIGHT_MOTOR_PINS = (12, 13)   # IN3 (32), IN4 (33) -> OUT3/OUT4, motor B
 
-# Not checked on the real robot yet. Fix direction/side here, never in calling code.
+# Directions checked on the robot (both wheels forward). Fix direction/side here, never in calling code.
 SWAP_LEFT_RIGHT = False
 INVERT_LEFT = False
-INVERT_RIGHT = False
+INVERT_RIGHT = True
 
 BUTTON_PIN = 17               # ReSpeaker button (11), active low
 CHARGER_PIN = 4               # UPS-Lite charger-present (7), HIGH = plugged in

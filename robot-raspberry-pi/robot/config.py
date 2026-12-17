@@ -79,7 +79,7 @@ DANCE_MOVE_TIME = 1.6             # s each way in the "dance" command (about a q
 DANCE_REPEATS = 3                 # one way then the other, this many times
 RANDOM_DANCE_EVERY = (60, 180)    # s: while roaming, it dances by itself now and then (None = never)
 REMOTE_MOVE_TIME = 0.5            # s per forward/back/left/right command from the web remote
-CURVE_INNER = 0.4                 # inner wheel speed (share of the outer) for forward-left etc.
+CURVE_INNER = 0.3                 # inner wheel speed (share of the outer) for forward-left etc.
 
 # ---------------------------------------------------------------------------
 # Personality

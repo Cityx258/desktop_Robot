@@ -27,7 +27,11 @@ CHARGER_PIN = 4               # UPS-Lite charger-present (7), HIGH = plugged in
 #   2, 3   I2C bus (OLED, fuel gauge, WM8960 codec)
 #   18-21  ReSpeaker I2S audio
 #   10, 11 ReSpeaker APA102 LEDs (SPI0)
-# Free (future cliff / collision sensors): 16, 22, 23, 24, 25, 26, 27 (+ 14, 15).
+# Free: 16, 23, 24, 25, 26, 27 (+ 14, 15). The HC-SR04 is planned on 23 (TRIG) and 24 (ECHO).
+
+# TCRT5000 edge sensor, front centre, pointing down. D0 -> GPIO22 (15), VCC 3.3V (17), GND (25).
+EDGE_PIN = 22
+EDGE_LEVEL = 1                # pin level when the sensor is over the edge (1 = HIGH)
 
 # ---------------------------------------------------------------------------
 # I2C / SPI
@@ -61,6 +65,11 @@ ROAM_TURN_TIME = (0.3, 1.0)
 ROAM_REVERSE_CHANCE = 0.15
 ROAM_REVERSE_TIME = (0.4, 0.8)
 SPIN_TIME = 1.6                   # s for the "spin" command (about a full turn, tune it)
+
+# Table edge: stop at once, back up, turn away, then carry on.
+EDGE_BACKUP_TIME = 0.6            # s
+EDGE_BACKUP_SPEED = 0.7
+EDGE_TURN_TIME = (0.5, 1.0)       # s, random within range
 
 # ---------------------------------------------------------------------------
 # Battery

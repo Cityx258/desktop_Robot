@@ -162,6 +162,7 @@ sudo i2cdetect -y 1                          # expect 1a (codec), 36 (battery), 
 .venv/bin/python -m robot.hw.display         # the face, every expression
 .venv/bin/python -m robot.hw.leds            # LEDs cycle colours
 .venv/bin/python -m robot.hw.motors          # each motor both ways
+.venv/bin/python -m robot.hw.edge            # table / edge as you move the IR sensor
 arecord -D plughw:CARD=wm8960soundcard,DEV=0 -f S16_LE -r 16000 -d 3 t.wav && aplay t.wav
 ```
 
@@ -202,6 +203,12 @@ OLED, is published on `robot/<name>/answer`, and is read out loud if a speaker i
 into the ReSpeaker's speaker connector or headphone jack (`speak = false` in `robot.conf`
 turns that off). Test without the robot: `python -m robot.ask wiki "black hole"`,
 `python -m robot.ask weather Paris`, and the speaker on the Pi: `.venv/bin/python -m robot.hw.speaker`.
+
+**Table edge:** a TCRT5000 at the front centre (D0 on GPIO22, pin 15; VCC 3.3 V) cuts forward
+motion the moment it sees no table, then the robot backs up and turns away. Lifted or still
+over the edge, it waits. A loose D0 wire reads as an edge, so the robot refuses to go forward.
+Test the sensor alone: `.venv/bin/python -m robot.hw.edge`. If "edge" and "table" are swapped,
+set `EDGE_LEVEL = 0` in `pi/robot/config.py`.
 
 Purple LEDs = no broker: the robot keeps roaming and obeying "roam/stop/spin" anyway.
 

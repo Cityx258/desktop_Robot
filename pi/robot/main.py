@@ -9,6 +9,9 @@ Controls:
                                      or a question ("what is a comet"), answered on the screen
     MQTT robot/NAME/cmd              roam | stop | spin
 
+Table edge: the TCRT5000 cuts forward motion the moment it sees no table (in its
+own thread, through the motor guard), then the main loop backs up and turns away.
+
 Threads: the main loop below owns the motors and runs at 10 Hz. The button, the
 speech worker and MQTT only put commands in a queue, which the main loop handles,
 so nothing else ever touches the motors.
@@ -17,6 +20,7 @@ so nothing else ever touches the motors.
 import argparse
 import logging
 import queue
+import random
 import signal
 import subprocess
 import threading
@@ -24,6 +28,7 @@ import time
 
 from robot import ask, config, voice
 from robot.behaviors.roam import Roamer
+from robot.hw.edge import EdgeSensor
 from robot.hw.motors import Drive
 from robot.net import Link
 
@@ -68,6 +73,13 @@ class Robot:
         self._flash = (None, 0.0)     # (led color, until)
 
         self.drive = Drive()          # required: no motors, no robot
+        self._escape = []             # edge escape moves: (left, right, end_time)
+        self._edge_seen = False
+        self.edge = _optional("Edge sensor", lambda: EdgeSensor(on_edge=self.drive.stop_forward))
+        if self.edge:
+            self.drive.block_forward = lambda: self.edge.active
+        else:
+            log.warning("No edge sensor: keep the robot away from table edges")
         self.roamer = Roamer(self.drive)
         self.battery = _optional("Battery gauge", Battery)
         self.display = _optional("OLED", Display)
@@ -162,8 +174,12 @@ class Robot:
             now = time.monotonic()
             self._handle_commands(now)
 
+            self._check_edge(now)
             if self.busy:                                  # listening: keep motors quiet
                 self.drive.set(0, 0)
+            elif self._escape:
+                left, right, _ = self._escape[0]
+                self.drive.set(left, right)
             elif now < self._spin_until:
                 self.drive.set(config.TURN_SPEED, -config.TURN_SPEED)
             elif self.mode == "roam":
@@ -181,6 +197,32 @@ class Robot:
             self._update_face(now)
 
             time.sleep(TICK)
+
+    def _check_edge(self, now):
+        """Back away from the table edge. The motor guard already stopped forward motion."""
+        while self._escape and now >= self._escape[0][2]:
+            self._escape.pop(0)
+            if not self._escape:
+                self.roamer.reset()                    # carry on with a fresh plan
+        edge = bool(self.edge and self.edge.active)
+        if edge and not self._edge_seen:
+            log.warning("Table edge")
+            self.link.publish(f"{config.TOPIC}/edge", "edge")
+            self._flash = ("error", now + 1.5)
+            if (self.mode == "roam" or now < self._spin_until) and not self.busy:
+                self._spin_until = 0
+                b, t = config.EDGE_BACKUP_SPEED, config.TURN_SPEED
+                turn = random.uniform(*config.EDGE_TURN_TIME)
+                sign = random.choice((1, -1))
+                end_back = now + config.EDGE_BACKUP_TIME
+                self._escape = [(-b, -b, end_back), (sign * t, -sign * t, end_back + turn)]
+        elif not edge and self._edge_seen:
+            log.info("Table again")
+        self._edge_seen = edge
+        if edge and self._escape and len(self._escape) == 1:
+            # Backed up and still no table (lifted, or stuck on the edge): wait, don't turn.
+            self._escape = []
+            log.warning("Still no table after backing up: waiting")
 
     def _handle_commands(self, now):
         while True:
@@ -207,6 +249,7 @@ class Robot:
                     log.info("Stopping")
                     self.mode = "idle"
                     self._spin_until = 0
+                    self._escape = []
                     self.drive.stop()
                 elif action == "spin":
                     log.info("Spinning")
@@ -288,6 +331,7 @@ class Robot:
             "charging": chg,
             "rssi": _wifi_rssi(),
             "heard": self.heard,
+            "edge": bool(self.edge and self.edge.active),
         }
 
     def _update_leds(self, now):
@@ -309,6 +353,8 @@ class Robot:
         look = 0
         if self.busy:
             expression = self.busy                       # listening / thinking
+        elif self._escape:
+            expression = "confused"
         elif now < until and flash in ("ok", "error", "offline"):
             expression = "happy" if flash == "ok" else "confused"
         elif now < self._spin_until:
@@ -324,7 +370,8 @@ class Robot:
     # -- shutdown -----------------------------------------------------------
     def close(self):
         self.drive.close()
-        for part in (self.recorder, self.speaker, self.button, self.leds, self.display, self.battery):
+        for part in (self.recorder, self.speaker, self.button, self.leds, self.display, self.battery,
+                     self.edge):
             if part is None:
                 continue
             try:

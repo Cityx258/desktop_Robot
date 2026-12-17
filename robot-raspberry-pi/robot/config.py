@@ -93,13 +93,15 @@ CURIOUS_CM = 40                   # something closer than this: big curious eyes
 SLEEP_AFTER = 180                 # s stopped with nobody around before it falls asleep
 
 # Table edge: the moment the sensor sees no table, both wheels go straight to
-# EDGE_REVERSE_DUTY in reverse (no ramp, above MAX_DUTY) for EDGE_BACKUP_TIME, then it
-# turns away. The sensor is well behind the front of the robot, so back up farther
-# than it went over. If it still sees no table after that, it waits, scared.
-# If the Pi reboots at the edge, the full-power jump is browning it out: lower
-# EDGE_REVERSE_DUTY (e.g. 0.8).
+# EDGE_REVERSE_DUTY in reverse (no ramp, above MAX_DUTY) and stay there until it sees
+# the table again, then EDGE_BACKUP_AFTER more (the sensor is well behind the front),
+# then it turns away. EDGE_MAX_REVERSE is a safety limit: a loose sensor wire reads as
+# "no table" forever, and it would back off the other side of the table. Past it, it
+# waits, scared. If the Pi reboots at the edge, the full-power jump is browning it
+# out: lower EDGE_REVERSE_DUTY (e.g. 0.8).
 EDGE_REVERSE_DUTY = 1.0           # real motor duty (1.0 = 100 %), not a share of MAX_DUTY
-EDGE_BACKUP_TIME = 1.0            # s
+EDGE_BACKUP_AFTER = 0.4           # s of reversing after the table is seen again
+EDGE_MAX_REVERSE = 5.0            # s, safety limit
 EDGE_TURN_TIME = (0.5, 1.0)       # s, random within range
 
 # ---------------------------------------------------------------------------

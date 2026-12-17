@@ -15,7 +15,8 @@ Controls:
 
 Table edge: the TCRT5000 sits well behind the front, so the moment it sees no
 table both wheels go to full power in reverse (from the sensor's own thread,
-through the motor guard) for EDGE_BACKUP_TIME, then it turns away. If it still sees
+through the motor guard) until it sees the table again, then a little more, then
+it turns away (EDGE_MAX_REVERSE at most). If it still sees
 no table after that (or is lifted, or put down over an edge), it stays still with a
 scared, trembling face until it sees the table again.
 
@@ -107,6 +108,7 @@ class Robot:
         self.drive = Drive()          # required: no motors, no robot
         self._escape = []             # edge escape moves: (left, right, end_time)
         self._edge_seen = False
+        self._edge_reversing = False  # backing away from an edge right now
         self.edge = _optional("Edge sensor", lambda: EdgeSensor(on_edge=self._edge_now))
         if not self.edge:
             log.warning("No edge sensor: keep the robot away from table edges")
@@ -149,10 +151,9 @@ class Robot:
         """
         if self.busy or self._hand:
             self.drive.stop_forward()                  # standing still on purpose: just block
-        elif self.drive.reverse_now(config.EDGE_BACKUP_TIME):
-            log.warning("Table edge: full reverse")
         else:
-            self.drive.stop_forward()
+            self.drive.reverse_now(config.EDGE_MAX_REVERSE)
+            log.warning("Table edge: full reverse")
 
     def _block_forward(self):
         """Called by the motors on every speed change: no forward wheel while this is True."""
@@ -272,6 +273,8 @@ class Robot:
             elif self._escape:
                 left, right, _ = self._escape[0]
                 self.drive.set(left, right)
+            elif self._scared():                           # still no table: stay put
+                self.drive.set(0, 0)
             elif self._next_show_move(now):
                 left, right, _ = self._show[0]
                 self.drive.set(left, right)
@@ -308,20 +311,24 @@ class Robot:
             self.link.publish(f"{config.TOPIC}/edge", "edge")
             self._flash = ("error", now + 1.5)
             if not self.busy and not self._hand:   # moving or not (set down at an edge)
+                # Back up until the table is back (the motors run it at full power,
+                # up to EDGE_MAX_REVERSE); the turn is added once it is.
                 self._show = []
-                b, t = 1.0, config.TURN_SPEED      # backing up: the motors run it at full
-                turn = random.uniform(*config.EDGE_TURN_TIME)
-                sign = random.choice((1, -1))
-                end_back = now + config.EDGE_BACKUP_TIME
-                self._escape = [(-b, -b, end_back), (sign * t, -sign * t, end_back + turn)]
+                self._escape = [(-1.0, -1.0, now + config.EDGE_MAX_REVERSE)]
                 self._escape_kind = "edge"
         elif not edge and self._edge_seen:
             log.info("Table again")
+            if self._escape and self._escape_kind == "edge":
+                self.drive.end_reverse_in(config.EDGE_BACKUP_AFTER)
+                t, sign = config.TURN_SPEED, random.choice((1, -1))
+                end_back = now + config.EDGE_BACKUP_AFTER
+                self._escape = [(-1.0, -1.0, end_back),
+                                (sign * t, -sign * t, end_back + random.uniform(*config.EDGE_TURN_TIME))]
         self._edge_seen = edge
-        if edge and self._escape and len(self._escape) == 1:
-            # Backed up and still no table (lifted, or stuck on the edge): wait, don't turn.
-            self._escape = []
-            log.warning("Still no table after backing up: waiting")
+        if edge and self._edge_reversing and not self._escape:
+            # Reversed EDGE_MAX_REVERSE and still no table (lifted, or a loose wire): wait.
+            log.warning("Still no table after backing up %.0f s: waiting", config.EDGE_MAX_REVERSE)
+        self._edge_reversing = bool(edge and self._escape)
 
     def _check_distance(self, now):
         """Obstacles and the hands-free talk gesture, from the ultrasonic sensor."""

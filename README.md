@@ -214,7 +214,8 @@ turns that off). Test without the robot: `python -m robot.ask wiki "black hole"`
 
 **Table edge:** a TCRT5000 at the front centre (D0 on GPIO22, pin 15; VCC 3.3 V). It sits well
 behind the front, so the moment it sees no table both wheels go to 100 % power in reverse
-(no speed ramp) for 1 s, then it turns away. Lifted or still over the edge, it stays still with
+(no speed ramp) until it sees the table again, then a little more, then it turns away (5 s at
+most: a loose sensor wire reads as "no table" forever). Lifted or still over the edge, it stays still with
 a scared, trembling face until it sees the table again. A loose D0 wire reads as an edge, so
 the robot refuses to go forward.
 Test the sensor alone: `.venv/bin/python -m robot.hw.edge`. If "edge" and "table" are swapped,

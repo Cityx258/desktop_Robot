@@ -5,8 +5,11 @@ black screen. Blinks are flat bars, happy eyes are chevrons: a robot's face, kep
 Only the eyes and mouth change between expressions. Pure Pillow, no hardware: render()
 returns an image, hw/display.py sends it.
 
+transition() draws the frames between two expressions: the old face squeezes shut, the
+new one pops open with a little bounce. hw/display.py plays it into and out of "uwu".
+
 Preview every expression on a computer:
-    python -m robot.face            # writes face_preview.png
+    python -m robot.face            # writes face_preview.png and face_transition.png
 """
 
 from PIL import Image, ImageDraw
@@ -191,6 +194,37 @@ def render(expression="normal", look=0, blink=False):
     return img
 
 
+EYE_BAND = (0, 45)                 # rows squeezed around EYE_Y in a transition
+MOUTH_BAND = (45, H)               # rows squeezed around MOUTH_Y
+CLOSE_PART = 0.4                   # share of a transition spent closing the old face
+
+
+def _squeeze(img, band, cy, s):
+    """Scale the rows of band vertically by s around row cy, in place. Done in greyscale and
+    thresholded low, so a face squeezed thin stays a bar instead of vanishing."""
+    y0, y1 = band
+    h = max(1, round((y1 - y0) * s))
+    part = img.crop((0, y0, W, y1)).convert("L").resize((W, h), Image.BOX)
+    part = part.point(lambda v: 255 if v > 40 else 0).convert("1")
+    out = Image.new("1", (W, y1 - y0), 0)
+    out.paste(part, (0, round(cy - (cy - y0) * s) - y0))
+    img.paste(out, (0, y0))
+
+
+def transition(old, new, t, look=0):
+    """A frame between expression old and expression new, t 0..1."""
+    if t < CLOSE_PART:                                 # old face squeezes shut, easing in
+        u = t / CLOSE_PART
+        img, s = render(old, look), 1 - u * u
+    else:                                              # new face pops open, overshooting
+        u = (t - CLOSE_PART) / (1 - CLOSE_PART) - 1
+        img, s = render(new, look), 1 + 2.7 * u ** 3 + 1.7 * u ** 2   # ease-out-back
+    s = max(s, 0.06)
+    _squeeze(img, EYE_BAND, EYE_Y, s)
+    _squeeze(img, MOUTH_BAND, MOUTH_Y, s)
+    return img
+
+
 if __name__ == "__main__":
     frames = [(e, 0, False) for e in EXPRESSIONS] + [("normal", -1, False), ("normal", 1, False),
                                                      ("normal", 0, True)]
@@ -199,3 +233,11 @@ if __name__ == "__main__":
         sheet.paste(render(e, look, blink), ((i % 3) * (W + 4) + 2, (i // 3) * (H + 4) + 2))
     sheet.save("face_preview.png")
     print("Wrote face_preview.png:", ", ".join(EXPRESSIONS), "+ look left/right + blink")
+
+    steps = [i / 9 for i in range(10)]
+    strip = Image.new("1", ((W + 4) * len(steps), (H + 4) * 2), 1)
+    for row, (a, b) in enumerate((("normal", "uwu"), ("uwu", "normal"))):
+        for i, t in enumerate(steps):
+            strip.paste(transition(a, b, t), (i * (W + 4) + 2, row * (H + 4) + 2))
+    strip.save("face_transition.png")
+    print("Wrote face_transition.png: normal -> uwu, uwu -> normal")

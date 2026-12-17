@@ -23,6 +23,8 @@ log = logging.getLogger(__name__)
 W, H = 128, 64
 BLINK_EVERY = (2.5, 6.0)       # s between blinks
 BLINK_LENGTH = 0.15            # s
+TRANSITION_TIME = 0.4          # s: the animated change into and out of these expressions:
+ANIMATED = ("uwu",)
 FRAME_EVERY = 0.2                  # s: at most 5 screen pictures a second for the web remote
 COLUMN_OFFSET = 2              # SH1106 RAM is 132 wide, the 128 visible columns start at 2
 
@@ -172,6 +174,8 @@ class Display:
         self._face = face
         self._oled = SH1106()
         self._expression, self._look, self._text = "normal", 0, None
+        self._shown = "normal"        # the expression the face is showing or heading to
+        self._transition = None       # (from expression, to expression, start time)
         self._answer = None           # (wrapped lines, time shown)
         # on_frame(bytes): called with each new picture (1024 bytes, 1 bit per pixel, rows
         # of 16 bytes, high bit = leftmost pixel), at most every FRAME_EVERY s. main.py
@@ -211,11 +215,21 @@ class Display:
             if answer and window is None:
                 self._answer = None
             lines = self._text or window
-            key = (lines,) if lines else (self._expression, self._look, blink)
+            t = self._transition_step(now)
+            if lines:
+                key = (lines,)
+            elif t is not None:                       # no blinking mid-transition
+                key = ("transition", self._transition[:2], t, self._look)
+            else:
+                key = (self._expression, self._look, blink)
             if key != last:
                 last = key
-                img = (text_image(lines) if lines
-                       else self._face.render(self._expression, self._look, blink))
+                if lines:
+                    img = text_image(lines)
+                elif t is not None:
+                    img = self._face.transition(*self._transition[:2], t, self._look)
+                else:
+                    img = self._face.render(self._expression, self._look, blink)
                 self._frame = img
                 try:
                     self._oled.show(img)
@@ -228,6 +242,26 @@ class Display:
                 except Exception as e:
                     log.debug("on_frame: %s", e)
             time.sleep(0.05)
+
+    def _transition_step(self, now):
+        """Start an animated transition when the expression changes into or out of an
+        ANIMATED one; return how far along it is (0..1), or None when there is none."""
+        new = self._expression
+        if new != self._shown:
+            old = self._shown
+            if self._transition is not None:          # changed again mid-way: leave from
+                old_from, _, start = self._transition  # whatever the screen shows now
+                if (now - start) / TRANSITION_TIME < self._face.CLOSE_PART:
+                    old = old_from
+            self._shown = new
+            self._transition = (old, new, now) if old in ANIMATED or new in ANIMATED else None
+        if self._transition is None:
+            return None
+        t = (now - self._transition[2]) / TRANSITION_TIME
+        if t >= 1:
+            self._transition = None
+            return None
+        return t
 
     def close(self):
         self._running = False

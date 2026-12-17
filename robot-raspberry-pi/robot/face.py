@@ -22,11 +22,28 @@ EXPRESSIONS = ("normal", "happy", "listening", "thinking", "confused", "sleepy",
                "surprised", "curious", "singing", "singing2")   # singing/singing2: two beats
 
 
+def _pill(d, box, fill=None, outline=None, width=1):
+    """A rectangle with fully rounded ends (top and bottom), from ellipses and a rectangle.
+    Not rounded_rectangle(): the Pi's Pillow (9.4, Debian) leaves a dark line down the
+    middle of it."""
+    x0, y0, x1, y1 = box
+    r = (x1 - x0) // 2
+    if fill is not None:
+        d.ellipse((x0, y0, x1, y0 + 2 * r), fill=fill)
+        d.ellipse((x0, y1 - 2 * r, x1, y1), fill=fill)
+        d.rectangle((x0, y0 + r, x1, y1 - r), fill=fill)
+    if outline is not None:
+        d.arc((x0, y0, x1, y0 + 2 * r), start=180, end=360, fill=outline, width=width)
+        d.arc((x0, y1 - 2 * r, x1, y1), start=0, end=180, fill=outline, width=width)
+        for x in (x0, x1 - width + 1):
+            d.rectangle((x, y0 + r, x + width - 1, y1 - r), fill=outline)
+
+
 def _eye(d, cx, cy, scale=1.0, lid=0.0):
     """A filled rounded eye with a shine. lid: 0 open .. 1 closed, from the top."""
     w, h = round(EYE_W * scale), round(EYE_H * scale)
     box = (cx - w // 2, cy - h // 2, cx + w // 2, cy + h // 2)
-    d.rounded_rectangle(box, radius=min(w, h) // 2 - 1, fill=1)
+    _pill(d, box, fill=1)
     if lid > 0:                                                    # a flat eyelid
         d.rectangle((box[0] - 1, box[1] - 1, box[2] + 1, box[1] + round(h * lid)), fill=0)
     else:                                                          # shine, top-left
@@ -119,8 +136,7 @@ def render(expression="normal", look=0, blink=False):
                fill=1, width=2)
     elif expression == "scared":                # empty eyes with tiny pupils, wobbly mouth
         for x in ex:
-            d.rounded_rectangle((x - 10, EYE_Y - 13, x + 10, EYE_Y + 13), radius=9,
-                                outline=1, width=2)
+            _pill(d, (x - 10, EYE_Y - 13, x + 10, EYE_Y + 13), outline=1, width=2)
             d.rectangle((x - 2, EYE_Y - 2, x + 2, EYE_Y + 2), fill=1)
         d.line([(m - 8 + 3 * i, MOUTH_Y + (1 if i % 2 else -1)) for i in range(6)],
                fill=1, width=2)

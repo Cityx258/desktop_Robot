@@ -84,8 +84,10 @@ CURVE_INNER = 0.3                 # inner wheel speed (share of the outer) for f
 # ---------------------------------------------------------------------------
 # Personality
 # ---------------------------------------------------------------------------
-WIGGLE_TIME = 0.12                # s per twitch of the happy wiggle (4 twitches)
-WIGGLE_SPEED = 0.6
+# Happy wiggle (after an answer or a light command): a gentle sway, left-right.
+WIGGLE_TIME = 0.35                # s each way (longer than RAMP_TIME, so it sways, not twitches)
+WIGGLE_SPEED = 0.45
+WIGGLE_COUNT = 6                  # sways (about 2 s in all)
 OBSTACLE_SURPRISE_TIME = 0.3      # s frozen in surprise before backing away from an obstacle
 CURIOUS_CM = 40                   # something closer than this: big curious eyes
 SLEEP_AFTER = 180                 # s stopped with nobody around before it falls asleep

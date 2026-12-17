@@ -406,7 +406,8 @@ class Robot:
             return
         w, end = config.WIGGLE_SPEED, now
         self._show = []
-        for sign in (1, -1, 1, -1):
+        for i in range(config.WIGGLE_COUNT):
+            sign = 1 if i % 2 == 0 else -1
             end += config.WIGGLE_TIME
             self._show.append((sign * w, -sign * w, end))
         self._show_kind = "wiggle"

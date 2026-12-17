@@ -18,7 +18,7 @@ MOUTH_Y = 53
 LOOK_SHIFT = 3                     # pixels the eyes move when looking left/right
 
 EXPRESSIONS = ("normal", "happy", "listening", "thinking", "confused", "sleepy", "scared",
-               "surprised", "curious")
+               "surprised", "curious", "singing", "singing2")   # singing/singing2: two beats
 
 _HAIR = None                       # the hair, drawn once
 
@@ -85,6 +85,18 @@ def _blush(d, dx):
             d.point((cx - 3 + 3 * i, 50), fill=1)
 
 
+def _note(d, x, y, double=False):
+    """A music note with its head at (x, y): an eighth note, or two beamed ones."""
+    d.ellipse((x, y, x + 3, y + 2), fill=1)
+    d.line((x + 3, y + 1, x + 3, y - 6), fill=1)
+    if double:
+        d.ellipse((x + 6, y - 1, x + 9, y + 1), fill=1)
+        d.line((x + 9, y, x + 9, y - 7), fill=1)
+        d.line((x + 3, y - 6, x + 9, y - 7), fill=1, width=2)
+    else:
+        d.line((x + 3, y - 6, x + 6, y - 3), fill=1)
+
+
 def _cat_mouth(d, cx, cy):
     """A little "w" mouth."""
     d.line((cx - 3, cy - 1, cx - 1, cy + 1, cx, cy, cx + 1, cy + 1, cx + 3, cy - 1), fill=1)
@@ -106,6 +118,19 @@ def render(expression="normal", look=0, blink=False):
             d.line((x - 4, EYE_Y + 2, x, EYE_Y - 2, x + 4, EYE_Y + 2), fill=1, width=2)
         _blush(d, dx)
         d.chord((m - 4, MOUTH_Y - 3, m + 4, MOUTH_Y + 4), start=0, end=180, fill=1)
+        return img
+
+    if expression in ("singing", "singing2"):   # eyes closed, mouth open to the beat, notes
+        beat = expression == "singing2"
+        for x in ex:
+            d.arc((x - 5, EYE_Y - 2, x + 5, EYE_Y + 6), start=200, end=340, fill=1, width=2)
+        _blush(d, dx)
+        if beat:
+            d.ellipse((m - 3, MOUTH_Y - 3, m + 3, MOUTH_Y + 4), fill=1)
+        else:
+            d.chord((m - 3, MOUTH_Y - 2, m + 3, MOUTH_Y + 3), start=0, end=180, fill=1)
+        _note(d, 1, 10 if beat else 13, double=not beat)       # notes bob up and down
+        _note(d, W - 11, 13 if beat else 10, double=beat)
         return img
 
     if blink:                                   # closed eyes: little smiling curves

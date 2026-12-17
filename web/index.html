@@ -58,7 +58,25 @@
           <button data-cmd="stop" class="danger">Stop</button>
           <button data-cmd="spin" class="secondary">Spin</button>
           <button data-cmd="dance" class="secondary">Dance ♪</button>
+          <button data-cmd="sing" class="sing">Sing a song ♫</button>
         </div>
+      </section>
+
+      <section class="panel song-panel">
+        <h2>Song <small>The robot has no speaker: it dances while this page plays the song.</small></h2>
+        <p class="now-singing" id="song-title">Not singing. Say “sing”, or pick a song:</p>
+        <div class="player" id="player-box" hidden>
+          <div id="player"></div>
+          <button id="tap-to-play" class="tap-to-play" hidden>▶ Tap to play the song</button>
+        </div>
+        <div class="chips">
+          <button class="secondary" data-cmd="sing mesmerizer">Mesmerizer</button>
+          <button class="secondary" data-cmd="sing world is mine">World is Mine</button>
+          <button class="secondary" data-cmd="sing tell your world">Tell Your World</button>
+          <button class="secondary" data-cmd="sing rolling girl">Rolling Girl</button>
+          <button class="secondary" data-cmd="sing dune">Dune</button>
+        </div>
+        <p class="hint">Official videos from YouTube (needs internet). Stop ends the song.</p>
       </section>
 
       <section class="panel">
@@ -118,5 +136,6 @@
 
   <script src="vendor/mqtt.min.js"></script>
   <script src="app.js"></script>
+  <script src="https://www.youtube.com/iframe_api" async></script>
 </body>
 </html>

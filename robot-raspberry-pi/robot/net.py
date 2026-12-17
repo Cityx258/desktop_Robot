@@ -6,9 +6,12 @@ Topics (NAME = robot name from robot.conf):
     robot/NAME/heard    -> every recognised phrase, as text (for the broker side to use)
     robot/NAME/answer   -> the answer to a spoken question (also shown on the OLED)
     robot/NAME/screen   -> the OLED picture: 1024 bytes, 1 bit per pixel (128x64), retained
+    robot/NAME/song     -> JSON {title, by, youtube, seconds, started} while singing, retained;
+                           "" when it stops (the web remote plays the song: no speaker)
     robot/NAME/cmd      <- roam | stop | spin | dance (same words as the voice commands)
                            | forward | back | left | right (one short move, for remote driving)
                            | forward-left | forward-right | back-left | back-right (curves)
+                           | sing [song title] | sing-done (the remote's video ended)
     robot/NAME/say      <- a phrase, handled exactly as if it had been spoken
                            ("what time is it", "turn on the light"); used by web/
     <device>/set        -> ON | OFF | TOGGLE        voice device commands (e.g. the lamp)

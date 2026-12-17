@@ -88,6 +88,12 @@ CURVE_INNER = 0.3                 # inner wheel speed (share of the outer) for f
 WIGGLE_TIME = 0.35                # s each way (longer than RAMP_TIME, so it sways, not twitches)
 WIGGLE_SPEED = 0.45
 WIGGLE_COUNT = 6                  # sways (about 2 s in all)
+
+# Singing ("sing", robot/songs.py): the web remote plays the song, the robot dances
+# for as long as it lasts: SING_SWAYS gentle sways, then a twirl each way, over and over.
+SING_SWAY_TIME = 0.5              # s each way
+SING_SWAYS = 8
+SING_TWIRL_TIME = 1.2             # s each way
 OBSTACLE_SURPRISE_TIME = 0.3      # s frozen in surprise before backing away from an obstacle
 CURIOUS_CM = 40                   # something closer than this: big curious eyes
 SLEEP_AFTER = 180                 # s stopped with nobody around before it falls asleep

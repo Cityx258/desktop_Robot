@@ -18,7 +18,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from robot import config
+from robot import config, songs
 
 log = logging.getLogger(__name__)
 
@@ -116,6 +116,7 @@ def transcribe(wav_path):
 # Stop first, so "stop roaming" is a stop.
 ROBOT_COMMANDS = [
     (r"\b(stop|halt|freeze|stay|sit|wait|be still)\b", "stop"),
+    (r"\b(sing\w*|songs?|karaoke)\b", "sing"),          # before dance: "sing and dance"
     (r"\b(danc\w*|boogie|groove|bust a move|party)\b", "dance"),
     (r"\b(spin\w*|turn around|do a twirl)\b", "spin"),
     # Google often hears "roam" as "Rome" or "Roman".
@@ -181,7 +182,13 @@ def parse(text):
 
     for pattern, action in ROBOT_COMMANDS:
         if re.search(pattern, text):
+            if action == "sing":                          # "sing mesmerizer": that song
+                song = songs.find(text)
+                return ("robot", f"sing {song['title'].lower()}" if song else "sing")
             return ("robot", action)
+    song = songs.find(text)                               # "play Mesmerizer"
+    if song and re.search(r"\b(play|put on)\b", text):
+        return ("robot", f"sing {song['title'].lower()}")
     return None
 
 

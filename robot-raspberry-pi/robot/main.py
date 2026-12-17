@@ -11,6 +11,7 @@ Controls:
                                      again for 1 s to finish (ultrasonic sensor)
     MQTT robot/NAME/cmd              roam | stop | spin | dance | forward | back | left | right
                                      | forward-left | forward-right | back-left | back-right
+                                     | sing [song title] | sing-done (the remote's song ended)
     MQTT robot/NAME/say              a typed phrase, handled as if spoken (web/ remote)
 
 Table edge: the TCRT5000 sits well behind the front, so the moment it sees no
@@ -31,6 +32,7 @@ so nothing else ever touches the motors.
 
 import argparse
 import collections
+import json
 import logging
 import queue
 import random
@@ -39,7 +41,7 @@ import subprocess
 import threading
 import time
 
-from robot import ask, config, voice
+from robot import ask, config, songs, voice
 from robot.behaviors.roam import Roamer
 from robot.hw.distance import DistanceSensor
 from robot.hw.edge import EdgeSensor
@@ -98,7 +100,9 @@ class Robot:
         self._low_count = 0
         self._show = []               # spin / dance moves: (left, right, end_time)
         self._next_dance = float("inf")   # when it next dances by itself (set when roaming starts)
-        self._show_kind = None        # spin | dance | drive | wiggle (what _show is doing)
+        self._show_kind = None        # spin | dance | drive | wiggle | sing (what _show is doing)
+        self._song = None             # the song being sung (robot/songs.py), until _song_end
+        self._song_end = 0.0
         self._escape_kind = None      # edge | obstacle (what _escape is running from)
         self._last_activity = time.monotonic()   # for falling asleep when ignored
         self._asleep = False
@@ -264,6 +268,8 @@ class Robot:
         while True:
             now = time.monotonic()
             self._handle_commands(now)
+            if self._song and now >= self._song_end:
+                self._end_song("the song ended")
 
             self._check_edge(now)
             self._check_distance(now)
@@ -431,6 +437,37 @@ class Robot:
         every = config.RANDOM_DANCE_EVERY
         self._next_dance = now + random.uniform(*every) if every else float("inf")
 
+    def _sing(self, now, song):
+        """Dance for the length of the song; the web remote plays it (robot/NAME/song)."""
+        log.info("Singing       %s by %s", song["title"], song["by"])
+        self._song, self._song_end = song, now + song["seconds"]
+        w, t, end = config.WIGGLE_SPEED, config.TURN_SPEED, now
+        self._show = []
+        while end < self._song_end:
+            for i in range(config.SING_SWAYS):                  # gentle sways...
+                sign = 1 if i % 2 == 0 else -1
+                end += config.SING_SWAY_TIME
+                self._show.append((sign * w, -sign * w, end))
+            for sign in (1, -1):                                 # ...then a twirl each way
+                end += config.SING_TWIRL_TIME
+                self._show.append((sign * t, -sign * t, end))
+        self._show_kind = "sing"
+        self.roamer.reset()
+        self.link.publish(f"{config.TOPIC}/song", json.dumps(
+            {**song, "started": time.time()}), retain=True)
+
+    def _end_song(self, why):
+        """Stop singing: the remote stops the video when the song topic is cleared."""
+        if not self._song:
+            return
+        log.info("Song over (%s)", why)
+        self._song = None
+        if self._show_kind == "sing":
+            self._show = []
+            self.drive.set(0, 0)
+            self.roamer.reset()
+        self.link.publish(f"{config.TOPIC}/song", "", retain=True)
+
     def _next_show_move(self, now):
         """Drop finished spin/dance moves. True while one is still going."""
         while self._show and now >= self._show[0][2]:
@@ -453,7 +490,14 @@ class Robot:
 
             if kind == "robot":
                 action = cmd[1]
-                if action == "roam":
+                if action == "sing-done":                  # the remote's video ended
+                    self._end_song("the song ended")
+                    continue
+                if self._song:                             # anything else ends the song
+                    self._end_song(action)
+                if action == "sing" or action.startswith("sing "):
+                    self._sing(now, songs.pick(action[5:]))
+                elif action == "roam":
                     if self.battery_low:
                         log.warning("Battery low: not roaming")
                         self._flash = ("error", now + 1)
@@ -515,7 +559,7 @@ class Robot:
                     self._wiggle(now)
             elif kind == "unknown":
                 if cmd[1]:
-                    log.info("Didn't understand %r. Try: roam, stop, spin, dance, turn on the %s",
+                    log.info("Didn't understand %r. Try: roam, stop, spin, dance, sing, turn on the %s",
                              cmd[1], next(iter(config.DEVICES)))
                 if self.display:                       # show what it heard, so you can tell
                     self.display.show_answer(f'Heard "{cmd[1]}": not a command' if cmd[1]
@@ -555,6 +599,7 @@ class Robot:
     def _shutdown(self, v, pct):
         log.critical("Battery empty (%.2f V, %.0f%%): shutting down", v, pct)
         self.drive.stop()
+        self._end_song("battery empty")
         if self.display:
             self.display.show_text(["BATTERY EMPTY", "Shutting down...", "", "Charge me, then", "switch on again"])
         self.link.stop()
@@ -573,6 +618,7 @@ class Robot:
             "rssi": _wifi_rssi(),
             "heard": self.heard,
             "edge": bool(self.edge and self.edge.active),
+            "song": self._song["title"] if self._song else None,
             "distance_cm": round(self._distances[-1][1]) if self._distances else None,
         }
 
@@ -586,7 +632,7 @@ class Robot:
             color = "hand"                               # a hand is seen: hold it there
         elif self.busy:
             color = self.busy
-        elif self._show and self._show_kind == "dance":
+        elif self._show and self._show_kind in ("dance", "sing"):
             color = "miku" if int(now * 4) % 2 else "pink"   # party lights
         elif now >= until:
             if self._asleep:
@@ -611,6 +657,8 @@ class Robot:
             look = 0.2 if int(now * 10) % 2 else -0.2   # eyes tremble (2 px each way)
         elif now < until and flash in ("ok", "error", "offline"):
             expression = "happy" if flash == "ok" else "confused"
+        elif self._show and self._show_kind == "sing":
+            expression = "singing2" if int(now * 2.5) % 2 else "singing"   # to the beat
         elif self._show and self._show_kind != "drive":
             expression = "happy"
         elif self._hand or (self.mode == "idle" and (self._distance_cm() or 999) < config.CURIOUS_CM):
@@ -634,6 +682,8 @@ class Robot:
                 part.stop() if part is self.recorder else part.close()
             except Exception as e:
                 log.debug("close %s: %s", part, e)
+        if self._song:                                  # so the remote stops the video
+            self.link.publish(f"{config.TOPIC}/song", "", retain=True)
         self.link.stop()
 
 

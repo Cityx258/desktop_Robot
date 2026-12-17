@@ -192,6 +192,7 @@ It starts **stopped**: tap the button or say "start roaming" to make it roam (`R
 | "what's the weather" / "what's the weather in Paris" | Open-Meteo (city without one: `[weather]` in `robot.conf`) |
 | "what time is it" / "what can you do" | Answered without internet |
 | "tell me a joke" / "make me laugh" | A joke from its repertoire (`robot-raspberry-pi/robot/jokes.py`), no repeats until it has told them all |
+| "sing" / "sing Mesmerizer" / "play Dune" | Sings a Miku song (a random one, or the one named): it dances with party lights and a singing face for the length of the song, while the web remote plays the official video. There's no speaker on the robot, so the laptop plays the sound (`robot-raspberry-pi/robot/songs.py`) |
 | `mosquitto_pub -h localhost -t robot/mikubot/cmd -m roam` | Same commands from the laptop (`stop`, `spin`, `dance`) |
 | `mosquitto_sub -h localhost -t 'robot/#' -v` | Watch the robot's state, status and what it heard |
 
@@ -232,7 +233,9 @@ cleanly (the UPS switch is a hard cut). Thresholds are in `robot-raspberry-pi/ro
 
 A web page to control the robot during a demo: see its screen live, drive it (hold the arrows, or use the arrow
 keys), switch modes (roam, stop, spin, dance), type a question or command as if you had said
-it, turn the light on and off, and watch its status and what it hears.
+it, turn the light on and off, and watch its status and what it hears. When the robot sings,
+the page plays the song (the official YouTube video, so the laptop needs internet); if the
+browser blocks the sound, a "Tap to play" button appears.
 
 The browser talks to the broker over WebSockets (port 9001, in `broker/mosquitto-demo.conf`),
 so start the broker first, then serve the page from the laptop. `scripts/demo-start.sh` does
@@ -272,7 +275,7 @@ so the page works without internet (only the fonts need it).
 | `home/robot/light/set` | Robot (voice) | `ON`, `OFF`, `TOGGLE` |
 | `home/robot/light/state` | ESP32 | `ON`, `OFF` |
 | `home/robot/status` | ESP32 | `online`, `offline` (offline = ESP32 lost power or Wi-Fi) |
-| `robot/mikubot/cmd` | Anyone | `roam`, `stop`, `spin`, `dance`, and `forward`, `back`, `left`, `right` (one 0.5 s move each) |
+| `robot/mikubot/cmd` | Anyone | `roam`, `stop`, `spin`, `dance`, `sing` (or `sing mesmerizer`...), and `forward`, `back`, `left`, `right` (one 0.5 s move each) |
 | `robot/mikubot/say` | Anyone (web remote) | A phrase, handled exactly as if it had been spoken |
 | `robot/mikubot/edge`, `robot/mikubot/obstacle` | Robot | Table edge seen / obstacle distance in cm |
 | `robot/mikubot/state` | Robot, every 5 s | JSON: mode, battery, rssi, last phrase heard... |
@@ -280,6 +283,7 @@ so the page works without internet (only the fonts need it).
 | `robot/mikubot/heard` | Robot | Every phrase it recognised, as text |
 | `robot/mikubot/answer` | Robot | The answer to a spoken question |
 | `robot/mikubot/screen` | Robot | The OLED picture (1024 bytes, 1 bit per pixel), shown live by the web remote |
+| `robot/mikubot/song` | Robot | While singing: the song as JSON (title, YouTube id, length, start time), retained; empty when done. The web remote plays it |
 
 `mikubot` is the `name` in `robot.conf`. More voice-controlled devices: add a line under
 `[devices]` in `robot.conf` (spoken name = topic prefix).

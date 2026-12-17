@@ -18,11 +18,22 @@ else
 fi
 
 echo "== Robot"
-STATUS=$(mosquitto_sub -h localhost -t "robot/$ROBOT_NAME/status" -C 1 -W 5 2>/dev/null)
+# A freshly started broker knows nothing yet: wait for the robot to (re)connect and say
+# it's online. It retries every few seconds; after switching it on it takes about a minute.
+WAIT=60
+printf "Waiting for the robot (up to %ss)" "$WAIT"
+STATUS=""
+for ((t = 0; t < WAIT; t += 3)); do
+  STATUS=$(mosquitto_sub -h localhost -t "robot/$ROBOT_NAME/status" -C 1 -W 3 2>/dev/null)
+  [ "$STATUS" = online ] && break
+  printf "."
+done
+echo
 if [ "$STATUS" = online ]; then
   echo "Online and connected to the broker."
 else
-  echo "Not connected yet (${STATUS:-no answer}). Switch it on (hotspot first), it takes about a minute."
+  echo "Not connected yet. Is it switched on, on the hotspot? Run this script again in a minute"
+  echo "(it only starts what isn't running), or watch the remote: it shows 'robot: online'."
 fi
 
 echo

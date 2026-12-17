@@ -43,7 +43,7 @@ class Link:
         if config.MQTT_TLS:
             c.tls_set(ca_certs=config.MQTT_CA_FILE or None, cert_reqs=ssl.CERT_REQUIRED)
         c.will_set(self.status_topic, "offline", qos=1, retain=True)
-        c.reconnect_delay_set(min_delay=1, max_delay=30)
+        c.reconnect_delay_set(min_delay=1, max_delay=5)   # back quickly when the broker starts
         c.on_connect = self._connected
         c.on_disconnect = self._disconnected
         c.on_message = self._message

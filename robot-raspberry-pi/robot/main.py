@@ -11,6 +11,7 @@ Controls:
                                      again for 1 s to finish (ultrasonic sensor)
     MQTT robot/NAME/cmd              roam | stop | spin | dance | forward | back | left | right
                                      | forward-left | forward-right | back-left | back-right
+                                     | pause | resume (stop where it is, then carry on)
     MQTT robot/NAME/say              a typed phrase, handled as if spoken (web/ remote)
 
 Table edge: the TCRT5000 sits well behind the front, so the moment it sees no
@@ -95,6 +96,7 @@ class Robot:
 
         self.commands = queue.Queue()
         self.mode = "idle"            # idle | roam
+        self.paused = False           # roam mode on hold: stands still, no dancing on its own
         self.busy = None              # None | listening | thinking  (motors paused)
         self.heard = ""
         self.battery_low = False
@@ -284,7 +286,7 @@ class Robot:
             elif self._next_show_move(now):
                 left, right, _ = self._show[0]
                 self.drive.set(left, right)
-            elif self.mode == "roam":
+            elif self.mode == "roam" and not self.paused:
                 if now >= self._next_dance:
                     log.info("Feels like dancing")
                     self.commands.put(("robot", "dance"))
@@ -470,11 +472,24 @@ class Robot:
                         continue
                     log.info("Roaming")
                     self.mode = "roam"
+                    self.paused = False
                     self.roamer.reset()
                     self._schedule_dance(now)
+                elif action == "pause":
+                    log.info("Paused")
+                    self.paused = True
+                    self._show = []                    # stop a spin / dance now
+                    self.drive.set(0, 0)
+                elif action == "resume":
+                    log.info("Resumed")
+                    self.paused = False
+                    if self.mode == "roam":
+                        self.roamer.reset()
+                        self._schedule_dance(now)
                 elif action == "stop":
                     log.info("Stopping")
                     self.mode = "idle"
+                    self.paused = False
                     self._show = []
                     self._escape = []
                     self.drive.stop()
@@ -575,6 +590,7 @@ class Robot:
         v, pct, chg = self._battery_reading
         return {
             "mode": self.mode,
+            "paused": self.paused,
             "busy": self.busy,
             "moving": self.drive.moving,
             "battery_v": round(v, 2) if v else None,

@@ -3,6 +3,7 @@
 // Robot topics (see pi/robot/net.py):
 //   robot/NAME/cmd     <- roam | stop | spin | dance | forward | back | left | right
 //                         | forward-left | forward-right | back-left | back-right
+//                         | pause | resume
 //   robot/NAME/say     <- a phrase, handled as if it had been spoken
 //   robot/NAME/status  -> online | offline
 //   robot/NAME/state   -> JSON (mode, busy, distance_cm, edge, rssi, heard...)
@@ -118,7 +119,11 @@ function drawScreen(bytes) {
 }
 
 function showState(s) {
-  $("st-mode").textContent = s.mode === "roam" ? "roaming" : "stopped";
+  $("st-mode").textContent = s.paused ? `paused (${s.mode === "roam" ? "roaming" : "stopped"})`
+    : s.mode === "roam" ? "roaming" : "stopped";
+  paused = !!s.paused;
+  $("pause").textContent = paused ? "Resume ▶" : "Pause ⏸";
+  $("pause").classList.toggle("paused", paused);
   $("st-busy").textContent = s.busy || (s.moving ? "moving" : "waiting");
   $("st-distance").textContent = s.distance_cm == null ? "–" : `${s.distance_cm} cm`;
   $("st-edge").textContent = s.edge ? "⚠️ no table!" : "on the table";
@@ -142,6 +147,18 @@ document.querySelectorAll("[data-light]").forEach((b) =>
     log(`Light ${b.dataset.light}`);
   })
 );
+
+// Pause / Resume: one button, its label follows the robot's state.
+let paused = false;
+function togglePause() {
+  const cmd = paused ? "resume" : "pause";
+  send("cmd", cmd);
+  log(`Sent: ${cmd}`);
+  paused = !paused;                       // answer at once; the next state confirms it
+  $("pause").textContent = paused ? "Resume ▶" : "Pause ⏸";
+  $("pause").classList.toggle("paused", paused);
+}
+$("pause").addEventListener("click", togglePause);
 
 function say(text) {
   text = text.trim();
@@ -219,6 +236,8 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     stopDrive();
     send("cmd", "stop");
+  } else if (e.key === "p" || e.key === "P") {
+    togglePause();
   }
 });
 document.addEventListener("keyup", (e) => {

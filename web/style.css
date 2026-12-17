@@ -185,6 +185,9 @@ button.danger:hover { background: var(--danger); color: var(--bg); }
 
 .modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
 .modes button { padding: 0.95rem; font-size: 1rem; }
+.modes .pause { grid-column: 1 / -1; background: var(--pink); }
+.modes .pause:hover { background: color-mix(in srgb, var(--pink) 80%, white); }
+.modes .pause.paused { background: var(--teal); }
 
 .pad {
   display: grid;

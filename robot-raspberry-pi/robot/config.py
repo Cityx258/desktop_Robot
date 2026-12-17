@@ -74,7 +74,7 @@ ROAM_PAUSE_TIME = (0.2, 0.6)
 ROAM_TURN_TIME = (0.3, 1.0)
 ROAM_REVERSE_CHANCE = 0.1
 ROAM_REVERSE_TIME = (0.4, 0.8)
-SPIN_TIME = 6.4                   # s for the "spin" command: a full turn (1.6 s was a quarter)
+SPIN_TIME = 19.2                  # s for the "spin" command: a full turn (measured: 6.4 s fell short)
 DANCE_MOVE_TIME = 1.6             # s each way in the "dance" command (about a quarter turn)
 DANCE_REPEATS = 3                 # one way then the other, this many times
 RANDOM_DANCE_EVERY = (60, 180)    # s: while roaming, it dances by itself now and then (None = never)

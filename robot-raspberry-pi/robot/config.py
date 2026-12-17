@@ -60,7 +60,7 @@ LED_BRIGHTNESS = 10           # 0..31
 # Enforced inside hw/motors.py, callers use speeds from -1.0 to 1.0.
 MAX_DUTY = 0.65
 PWM_FREQUENCY = 100           # Hz, software PWM
-RAMP_TIME = 0.25              # s from stop to full speed (brownout protection)
+RAMP_TIME = 0.5               # s from stop to full speed (gentle starts; brownout protection)
 MOTOR_TICK = 0.02             # s between ramp steps
 
 # ---------------------------------------------------------------------------
@@ -85,27 +85,22 @@ CURVE_INNER = 0.3                 # inner wheel speed (share of the outer) for f
 # Personality
 # ---------------------------------------------------------------------------
 # Happy wiggle (after an answer or a light command): a gentle sway, left-right.
-WIGGLE_TIME = 0.35                # s each way (longer than RAMP_TIME, so it sways, not twitches)
+WIGGLE_TIME = 0.55                # s each way (longer than RAMP_TIME, so it sways, not twitches)
 WIGGLE_SPEED = 0.45
-WIGGLE_COUNT = 6                  # sways (about 2 s in all)
+WIGGLE_COUNT = 4                  # sways (about 2 s in all)
 OBSTACLE_SURPRISE_TIME = 0.3      # s frozen in surprise before backing away from an obstacle
 CURIOUS_CM = 40                   # something closer than this: big curious eyes
 SLEEP_AFTER = 180                 # s stopped with nobody around before it falls asleep
 
-# Table edge: reverse at once, back up, turn away, then carry on. The sensor is
-# well behind the front of the robot, so back up farther than it went over.
+# Table edge: the moment the sensor sees no table, both wheels go straight to
+# EDGE_REVERSE_DUTY in reverse (no ramp, above MAX_DUTY) for EDGE_BACKUP_TIME, then it
+# turns away. The sensor is well behind the front of the robot, so back up farther
+# than it went over. If it still sees no table after that, it waits, scared.
+# If the Pi reboots at the edge, the full-power jump is browning it out: lower
+# EDGE_REVERSE_DUTY (e.g. 0.8).
+EDGE_REVERSE_DUTY = 1.0           # real motor duty (1.0 = 100 %), not a share of MAX_DUTY
 EDGE_BACKUP_TIME = 1.0            # s
-EDGE_BACKUP_SPEED = 0.7
 EDGE_TURN_TIME = (0.5, 1.0)       # s, random within range
-# While the edge is still seen after backing up (or when put down on / lifted over
-# an edge), the robot shivers: both motors flip back and forth every SHIVER_PULSE,
-# hard enough to shake the robot but too short to drive anywhere. Forward pulses are
-# weaker than backward ones, so if it drifts at all, it drifts away from the edge.
-# More intense: raise SHIVER_PULSE (0.04-0.1). If the Pi reboots when it shivers,
-# lower SHIVER_SPEED.
-SHIVER_SPEED = 1.0                # full power within MAX_DUTY
-SHIVER_PULSE = 0.06               # s each way (3 motor ticks)
-SHIVER_FORWARD_SHARE = 0.7        # forward pulse strength, as a share of the backward one
 
 # ---------------------------------------------------------------------------
 # Battery
@@ -138,7 +133,8 @@ SENSOR_MAX_RECORD_TIME = 20   # s, stops by itself if the second hand gesture ne
 SUDDEN_WINDOW = 0.2           # s (a wall at 1 m/s closes only 20 cm in that time)
 SUDDEN_JUMP_CM = 25
 # Something close that isn't a hand: back up and turn away (like the table edge).
-OBSTACLE_BACKUP_TIME = 0.4    # s
+OBSTACLE_BACKUP_TIME = 0.7    # s (longer than RAMP_TIME, so it really backs off)
+OBSTACLE_BACKUP_SPEED = 0.7       # within MAX_DUTY
 
 # ---------------------------------------------------------------------------
 # Status

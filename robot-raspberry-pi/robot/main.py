@@ -14,10 +14,10 @@ Controls:
     MQTT robot/NAME/say              a typed phrase, handled as if spoken (web/ remote)
 
 Table edge: the TCRT5000 sits well behind the front, so the moment it sees no
-table it starts reversing (in its own thread, through the motor guard), then the
-main loop keeps backing up for EDGE_BACKUP_TIME and turns away. If it still sees
-no table after that (or is lifted, or put down over an edge), it shivers with a
-scared face (motors rumbling back and forth in place) until it sees the table again.
+table both wheels go to full power in reverse (from the sensor's own thread,
+through the motor guard) for EDGE_BACKUP_TIME, then it turns away. If it still sees
+no table after that (or is lifted, or put down over an edge), it stays still with a
+scared, trembling face until it sees the table again.
 
 Obstacles: the HC-SR04 also blocks forward motion while something is closer than
 NEAR_CM. If the distance shrank gradually (driving toward a wall) the robot backs
@@ -136,7 +136,7 @@ class Robot:
         if self.recorder:
             threading.Thread(target=self._preload_speech, daemon=True).start()
 
-    def _shivering(self):
+    def _scared(self):
         """Over the edge with no escape move left to make (and not busy listening)."""
         return bool(self.edge and self.edge.active and not self._escape
                     and not self.busy and not self._hand)
@@ -149,8 +149,8 @@ class Robot:
         """
         if self.busy or self._hand:
             self.drive.stop_forward()                  # standing still on purpose: just block
-        elif self.drive.reverse_now(config.EDGE_BACKUP_SPEED):
-            log.warning("Table edge: reversing")
+        elif self.drive.reverse_now(config.EDGE_BACKUP_TIME):
+            log.warning("Table edge: full reverse")
         else:
             self.drive.stop_forward()
 
@@ -267,11 +267,7 @@ class Robot:
 
             self._check_edge(now)
             self._check_distance(now)
-            shiver = self._shivering()
-            self.drive.shiver(config.SHIVER_SPEED if shiver else 0)
-            if shiver:
-                pass                                       # the motor thread rumbles
-            elif self.busy or self._hand:                    # listening, or a hand in front
+            if self.busy or self._hand:                    # listening, or a hand in front
                 self.drive.set(0, 0)
             elif self._escape:
                 left, right, _ = self._escape[0]
@@ -313,7 +309,7 @@ class Robot:
             self._flash = ("error", now + 1.5)
             if (self.mode == "roam" or self._show) and not self.busy:
                 self._show = []
-                b, t = config.EDGE_BACKUP_SPEED, config.TURN_SPEED
+                b, t = 1.0, config.TURN_SPEED      # backing up: the motors run it at full
                 turn = random.uniform(*config.EDGE_TURN_TIME)
                 sign = random.choice((1, -1))
                 end_back = now + config.EDGE_BACKUP_TIME
@@ -363,7 +359,7 @@ class Robot:
                 self.link.publish(f"{config.TOPIC}/obstacle", f"{cm:.0f}")
                 self._flash = ("error", now + 1.5)
                 self._show = []
-                b, t = config.EDGE_BACKUP_SPEED, config.TURN_SPEED
+                b, t = config.OBSTACLE_BACKUP_SPEED, config.TURN_SPEED
                 sign = random.choice((1, -1))
                 end_surprise = now + config.OBSTACLE_SURPRISE_TIME
                 end_back = end_surprise + config.OBSTACLE_BACKUP_TIME
@@ -606,7 +602,7 @@ class Robot:
             expression = self.busy                       # listening / thinking
         elif self._escape:
             expression = "surprised" if self._escape_kind == "obstacle" else "confused"
-        elif self._shivering():
+        elif self._scared():
             expression = "scared"
             look = 0.2 if int(now * 10) % 2 else -0.2   # eyes tremble (2 px each way)
         elif now < until and flash in ("ok", "error", "offline"):

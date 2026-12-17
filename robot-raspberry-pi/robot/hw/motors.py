@@ -39,15 +39,16 @@ class Drive:
         self._lock = threading.Lock()
         self._target = [0.0, 0.0]
         self._current = [0.0, 0.0]
-        self._shiver = 0.0                      # > 0: rumbling at this speed (see shiver())
-        self._shiver_sign = 1
-        self._shiver_ticks = 0
+        self._full_reverse_until = 0.0          # edge emergency: full reverse until then (monotonic)
         self._running = True
         self._thread = threading.Thread(target=self._loop, name="motors", daemon=True)
         self._thread.start()
 
     def set(self, left, right):
-        """Ask for wheel speeds (-1..1). Speed-ups are ramped."""
+        """Ask for wheel speeds (-1..1). Speed-ups are ramped. Ignored during an
+        edge emergency (reverse_now)."""
+        if self.reversing_hard:
+            return
         left, right = _clamp(left), _clamp(right)
         if self.block_forward():
             left, right = min(left, 0.0), min(right, 0.0)
@@ -61,40 +62,32 @@ class Drive:
             self._current = [min(v, 0.0) for v in self._current]
             self._apply()
 
-    def reverse_now(self, speed):
-        """Edge emergency: cut forward wheels now and start reversing both at once.
+    def reverse_now(self, seconds):
+        """Edge emergency: both wheels to full reverse right now, for `seconds`.
 
         Called from the edge sensor's thread. Only acts if a wheel was going forward
-        (a robot standing still or already reversing is left alone). The reverse
-        still ramps from zero, so it can't brown out the Pi, but it starts on the
-        very next motor tick instead of waiting for the main loop.
+        (a robot standing still or already reversing is left alone). No ramp, and at
+        config.EDGE_REVERSE_DUTY instead of MAX_DUTY; set() is ignored until it's over,
+        then the wheels stop and normal driving resumes. stop() ends it early.
         """
         with self._lock:
-            if self._shiver > 0 or not any(v > 0.01 for v in self._current):
+            if not any(v > 0.01 for v in self._current):
                 return False
-            self._current = [min(v, 0.0) for v in self._current]
-            self._target = [-abs(speed), -abs(speed)]
+            self._full_reverse_until = time.monotonic() + seconds
+            self._target = [0.0, 0.0]                    # what's left once it's over
+            self._current = [-1.0, -1.0]
             self._apply()
             return True
 
-    def shiver(self, speed):
-        """Rumble in place: both wheels flip between back and forward every motor tick.
-
-        speed 0 stops it. Pulses are SHIVER_PULSE long, too short to move the robot,
-        and the forward ones are weaker, so it can only drift backward. While shivering,
-        set() targets wait, and the rumble ignores block_forward on purpose (it's what
-        the robot does at the edge).
-        """
-        with self._lock:
-            if speed <= 0 and self._shiver > 0:
-                self._current = [0.0, 0.0]
-                self._apply()
-            self._shiver = max(0.0, float(speed))
+    @property
+    def reversing_hard(self):
+        """True during an edge emergency (reverse_now)."""
+        return time.monotonic() < self._full_reverse_until
 
     def stop(self):
         """Stop both motors now (no ramp)."""
         with self._lock:
-            self._shiver = 0.0
+            self._full_reverse_until = 0.0
             self._target = [0.0, 0.0]
             self._current = [0.0, 0.0]
             self._apply()
@@ -107,8 +100,8 @@ class Drive:
 
     @property
     def moving(self):
-        """Driving somewhere (a shiver doesn't count)."""
-        return self._shiver == 0 and any(abs(v) > 0.01 for v in self._current)
+        """Driving somewhere."""
+        return any(abs(v) > 0.01 for v in self._current)
 
     def close(self):
         self._running = False
@@ -122,15 +115,12 @@ class Drive:
         while self._running:
             time.sleep(config.MOTOR_TICK)
             with self._lock:
-                if self._shiver > 0:
-                    self._shiver_ticks -= 1
-                    if self._shiver_ticks <= 0:                 # flip direction every SHIVER_PULSE
-                        self._shiver_ticks = max(1, round(config.SHIVER_PULSE / config.MOTOR_TICK))
-                        self._shiver_sign = -self._shiver_sign
-                        v = self._shiver * (config.SHIVER_FORWARD_SHARE if self._shiver_sign > 0 else -1)
-                        self._current = [v, v]
-                        self._apply()
-                    continue
+                if self._full_reverse_until:
+                    if time.monotonic() < self._full_reverse_until:
+                        continue                                # edge emergency: hold it
+                    self._full_reverse_until = 0.0             # over: stop, then normal driving
+                    self._current = [0.0, 0.0]
+                    self._apply()
                 changed = False
                 for i in (0, 1):
                     cur, tgt = self._current[i], self._target[i]
@@ -150,8 +140,9 @@ class Drive:
                     self._apply()
 
     def _apply(self):
+        duty = config.EDGE_REVERSE_DUTY if self._full_reverse_until else config.MAX_DUTY
         for motor, sign, speed in zip(self._motors, self._signs, self._current):
-            motor.value = sign * speed * config.MAX_DUTY
+            motor.value = sign * speed * duty
 
 
 if __name__ == "__main__":

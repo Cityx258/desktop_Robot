@@ -26,19 +26,51 @@ def _mirror(points):
     return [(W - 1 - x, y) for x, y in points]
 
 
+def _bezier(p0, p1, p2, p3, t):
+    u = 1 - t
+    return tuple(u ** 3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t ** 3 * e
+                 for a, b, c, e in zip(p0, p1, p2, p3))
+
+
+def _tail(steps=24):
+    """Left twin tail: (outline polygon, strand lines). Follows a curve from the hair tie,
+    out to the side and gently back in, widest in the middle, pointed at the end."""
+    import math
+    curve = ((41, 17), (24, 16), (10, 36), (17, 63))     # control points of the centre line
+    left, right, mid = [], [], []
+    for i in range(steps + 1):
+        t = i / steps
+        x, y = _bezier(*curve, t)
+        x2, y2 = _bezier(*curve, min(1, t + 0.01))
+        x1, y1 = _bezier(*curve, max(0, t - 0.01))
+        dx, dy = x2 - x1, y2 - y1
+        n = math.hypot(dx, dy) or 1
+        nx, ny = -dy / n, dx / n                        # sideways from the centre line
+        w = 1.5 + 4.6 * math.sin(math.pi * t) ** 0.8 * (1 - 0.3 * t)    # half width
+        left.append((x + nx * w, y + ny * w))
+        right.append((x - nx * w, y - ny * w))
+        mid.append((x, y, nx, ny, w))
+    outline = [(round(x), round(y)) for x, y in left + right[::-1]]
+    strands = []
+    for k in (0.1,):                                     # a strand down the middle
+        pts = [(round(x + nx * w * k), round(y + ny * w * k)) for x, y, nx, ny, w in mid[5:-4]]
+        strands.append(pts)
+    return outline, strands
+
+
 def _head(img):
     """Head outline, fringe, twin tails with hair ties, headset. Doesn't move with the eyes."""
     d = ImageDraw.Draw(img)
     box = (HEAD_X - HEAD_R, HEAD_Y - HEAD_R, HEAD_X + HEAD_R, HEAD_Y + HEAD_R)
 
-    # Twin tails: long locks from the hair ties, sweeping out and down to the bottom.
-    tail = [(41, 15), (32, 19), (23, 28), (17, 40), (13, 52), (14, 63), (20, 63), (22, 56),
-            (25, 44), (30, 31), (39, 22)]
-    for t in (tail, _mirror(tail)):
-        d.polygon(t, fill=1)
-    for x0 in (0, 1):                                   # one strand line in each tail
-        line = [(26, 30), (21, 44), (18, 60)]
-        d.line(_mirror(line) if x0 else line, fill=0)
+    # Twin tails: each one a smooth curve from its hair tie, swelling out and tapering
+    # to a point, with strand lines following the flow.
+    outline, strands = _tail()
+    for side in (outline, _mirror(outline)):
+        d.polygon(side, fill=1)
+    for strand in strands:
+        d.line(strand, fill=0)
+        d.line(_mirror(strand), fill=0)
 
     d.ellipse(box, fill=0, outline=1, width=2)          # the head, in front of the tails
 

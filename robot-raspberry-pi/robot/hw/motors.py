@@ -57,7 +57,10 @@ class Drive:
         if self.block_forward():
             left, right = min(left, 0.0), min(right, 0.0)
         with self._lock:
-            self._duty = min(duty or config.MAX_DUTY, config.EFFECT_DUTY)
+            duty = min(duty or config.MAX_DUTY, config.EFFECT_DUTY)
+            if duty != self._duty:              # same real output now, then ramp from there
+                self._current = [v * self._duty / duty for v in self._current]
+                self._duty = duty
             self._target = [left, right]
 
     def stop_forward(self):

@@ -99,7 +99,7 @@ function onMessage(t, message) {
 // The robot's OLED: 128x64, 1 bit per pixel, rows of 16 bytes, high bit = leftmost pixel.
 const screen = $("screen").getContext("2d");
 const screenPixels = screen.createImageData(128, 64);
-const LIT = [228, 238, 255];   // cool white, like a lit OLED pixel
+const LIT = [246, 240, 226];   // soft warm white, to sit with the page's colours
 function drawScreen(bytes) {
   if (bytes.length !== 1024) return;
   const px = screenPixels.data;

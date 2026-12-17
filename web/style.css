@@ -1,20 +1,21 @@
-/* deskbot remote: soft, friendly, rounded. */
+/* deskbot remote: soft, friendly, earthy: moss, clay and linen. */
 
 :root {
-  --bg: #111613;
-  --bg-raised: #19201b;
-  --ink: #eef5f0;
-  --muted: #98a89d;
-  --accent: #6fcf8e;
-  --accent-bright: #94e0ac;
-  --on-accent: #0f1a12;
-  --warm: #ffab8a;
-  --danger: #ff8f8f;
-  --line: rgb(111 207 142 / 0.22);
-  --glow: rgb(111 207 142 / 0.14);
-  --dot: rgb(238 245 240 / 0.05);
+  --bg: #1b1915;
+  --bg-raised: #25221c;
+  --ink: #f1ebdf;
+  --muted: #a89f8c;
+  --accent: #a3b87f;
+  --accent-bright: #bccd9c;
+  --on-accent: #1b1915;
+  --warm: #d98a5f;
+  --danger: #e8826f;
+  --line: rgb(163 184 127 / 0.2);
+  --glow: rgb(163 184 127 / 0.12);
+  --dot: rgb(241 235 223 / 0.05);
   --shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 8px 24px rgb(0 0 0 / 0.18);
   --f-body: "Nunito", system-ui, sans-serif;
+  --f-display: "Fraunces", Georgia, serif;
   --f-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
   color-scheme: dark;
 }
@@ -22,19 +23,19 @@
 /* Light theme: chosen with the toggle, or by the system when nothing is chosen
    (the inline script in index.html sets data-theme before the page draws). */
 :root[data-theme="light"] {
-  --bg: #f5f8f4;
-  --bg-raised: #ffffff;
-  --ink: #1a231d;
-  --muted: #5d6b61;
-  --accent: #2e8a55;
-  --accent-bright: #226e43;
-  --on-accent: #ffffff;
-  --warm: #e2703f;
-  --danger: #c0362c;
-  --line: rgb(46 138 85 / 0.18);
-  --glow: rgb(111 207 142 / 0.22);
-  --dot: rgb(26 35 29 / 0.06);
-  --shadow: 0 1px 2px rgb(26 35 29 / 0.05), 0 8px 24px rgb(26 35 29 / 0.06);
+  --bg: #f3eee3;
+  --bg-raised: #fbf8f1;
+  --ink: #2d2a21;
+  --muted: #6f6957;
+  --accent: #5f7a3a;
+  --accent-bright: #4b6229;
+  --on-accent: #fbf8f1;
+  --warm: #b85c38;
+  --danger: #a8322a;
+  --line: rgb(95 122 58 / 0.2);
+  --glow: rgb(163 184 127 / 0.25);
+  --dot: rgb(45 42 33 / 0.07);
+  --shadow: 0 1px 2px rgb(60 45 25 / 0.06), 0 8px 24px rgb(60 45 25 / 0.07);
   color-scheme: light;
 }
 
@@ -85,17 +86,6 @@ body {
 :root[data-theme="light"] .theme-toggle .sun { display: none; }
 :root[data-theme="light"] .theme-toggle .moon { display: block; }
 
-.mascot { width: 7rem; height: auto; flex: none; animation: bob 4s ease-in-out infinite; }
-.mascot .body { fill: var(--bg-raised); stroke: var(--line); stroke-width: 2; }
-.mascot .screen { fill: #0c110d; }
-.mascot .eye { fill: var(--accent-bright); animation: blink 5s infinite; transform-box: fill-box; transform-origin: center; }
-.mascot .cheek { fill: var(--warm); opacity: 0.7; }
-.mascot .mouth { fill: none; stroke: var(--accent-bright); stroke-width: 3; stroke-linecap: round; }
-.mascot .antenna { stroke: var(--muted); stroke-width: 3; stroke-linecap: round; }
-.mascot .bulb { fill: var(--warm); }
-@keyframes bob { 50% { transform: translateY(-4px); } }
-@keyframes blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
-
 .kicker {
   display: inline-flex;
   align-items: center;
@@ -111,17 +101,18 @@ body {
   color: var(--accent);
 }
 .kicker::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--warm); }
-.kicker.on::before { background: #4fd18b; box-shadow: 0 0 0 3px rgb(79 209 139 / 0.2); }
+.kicker.on::before { background: #8fbf6a; box-shadow: 0 0 0 3px rgb(143 191 106 / 0.22); }
 .kicker.off { color: var(--muted); }
 
 h1 {
   margin: 0.6rem 0 0;
-  font-weight: 800;
-  font-size: clamp(2.2rem, 6vw, 3.5rem);
+  font-family: var(--f-display);
+  font-weight: 600;
+  font-size: clamp(2.4rem, 6vw, 3.75rem);
   line-height: 1.05;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.01em;
 }
-h1 span { display: block; font-weight: 600; font-size: 0.45em; letter-spacing: 0; color: var(--muted); margin-top: 0.35rem; }
+h1 span { display: block; font-family: var(--f-body); font-weight: 600; font-size: 0.45em; letter-spacing: 0; color: var(--muted); margin-top: 0.35rem; }
 
 .status-pills { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 1rem; }
 
@@ -141,8 +132,8 @@ main {
 }
 .panel.wide { grid-column: 1 / -1; }
 
-h2 { margin: 0 0 1rem; font-weight: 800; font-size: 1.2rem; }
-h2 small { display: block; margin-top: 0.2rem; font-weight: 400; font-size: 0.85rem; color: var(--muted); }
+h2 { margin: 0 0 1rem; font-family: var(--f-display); font-weight: 600; font-size: 1.3rem; }
+h2 small { display: block; margin-top: 0.2rem; font-family: var(--f-body); font-weight: 400; font-size: 0.85rem; color: var(--muted); }
 
 dl { display: grid; grid-template-columns: auto 1fr; gap: 0.5rem 1.25rem; margin: 0; }
 dt { color: var(--muted); }
@@ -205,7 +196,7 @@ button.danger:hover { background: var(--danger); color: var(--bg); }
   background: #000;
   border-radius: 1.1rem;
   padding: 0.9rem;
-  border: 6px solid #222a24;
+  border: 6px solid #322d24;
   box-shadow: 0 0 0 1px var(--line), 0 10px 30px var(--glow);
 }
 .oled canvas {
@@ -213,7 +204,7 @@ button.danger:hover { background: var(--danger); color: var(--bg); }
   width: 100%;
   aspect-ratio: 2 / 1;
   image-rendering: pixelated;
-  filter: drop-shadow(0 0 4px rgb(230 255 236 / 0.4));
+  filter: drop-shadow(0 0 4px rgb(255 244 225 / 0.35));
 }
 .oled-wait {
   position: absolute;
@@ -223,7 +214,7 @@ button.danger:hover { background: var(--danger); color: var(--bg); }
   margin: 0;
   font-family: var(--f-mono);
   font-size: 0.8rem;
-  color: #5d6b61;
+  color: #6f6957;
 }
 .oled-wait[hidden] { display: none; }
 
@@ -268,7 +259,7 @@ input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px 
 #log time { color: var(--muted); margin-right: 0.75rem; }
 #log .warn { color: var(--warm); }
 
-details summary { cursor: pointer; font-weight: 800; font-size: 1.05rem; }
+details summary { cursor: pointer; font-family: var(--f-display); font-weight: 600; font-size: 1.15rem; }
 #settings-form { flex-wrap: wrap; align-items: flex-end; margin-top: 1rem; }
 #settings-form label {
   display: flex;
@@ -284,10 +275,8 @@ details summary { cursor: pointer; font-weight: 800; font-size: 1.05rem; }
 
 @media (max-width: 600px) {
   .page { padding: 0 1rem 3rem; }
-  .mascot { width: 5rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mascot, .mascot .eye { animation: none; }
   button { transition: none; }
 }

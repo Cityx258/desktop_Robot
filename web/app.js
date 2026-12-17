@@ -243,6 +243,25 @@ $("settings-form").addEventListener("submit", (e) => {
   connect();
 });
 
+// Light / dark toggle. The choice is saved; until then the page follows the system.
+const root = document.documentElement;
+const systemLight = matchMedia("(prefers-color-scheme: light)");
+function showTheme() {
+  const next = root.dataset.theme === "light" ? "dark" : "light";
+  $("theme-toggle").setAttribute("aria-label", `Switch to ${next} mode`);
+}
+$("theme-toggle").addEventListener("click", () => {
+  root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
+  localStorage.setItem("deskbot-theme", root.dataset.theme);
+  showTheme();
+});
+systemLight.addEventListener("change", (e) => {
+  if (localStorage.getItem("deskbot-theme")) return;
+  root.dataset.theme = e.matches ? "light" : "dark";
+  showTheme();
+});
+showTheme();
+
 function setPill(id, on, text) {
   const pill = $(id);
   pill.textContent = text;

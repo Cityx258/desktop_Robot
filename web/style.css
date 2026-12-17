@@ -1,41 +1,41 @@
 /* deskbot remote: soft, friendly, rounded. */
 
 :root {
-  --bg: #12131c;
-  --bg-raised: #1b1d2a;
-  --ink: #eef0fa;
-  --muted: #9a9fb8;
-  --accent: #8b8cff;
-  --accent-bright: #a9aaff;
-  --on-accent: #12131c;
+  --bg: #111613;
+  --bg-raised: #19201b;
+  --ink: #eef5f0;
+  --muted: #98a89d;
+  --accent: #6fcf8e;
+  --accent-bright: #94e0ac;
+  --on-accent: #0f1a12;
   --warm: #ffab8a;
   --danger: #ff8f8f;
-  --line: rgb(139 140 255 / 0.22);
-  --glow: rgb(139 140 255 / 0.14);
-  --dot: rgb(238 240 250 / 0.05);
+  --line: rgb(111 207 142 / 0.22);
+  --glow: rgb(111 207 142 / 0.14);
+  --dot: rgb(238 245 240 / 0.05);
   --shadow: 0 1px 2px rgb(0 0 0 / 0.25), 0 8px 24px rgb(0 0 0 / 0.18);
   --f-body: "Nunito", system-ui, sans-serif;
   --f-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
   color-scheme: dark;
 }
 
-@media (prefers-color-scheme: light) {
-  :root {
-    --bg: #f7f6fb;
-    --bg-raised: #ffffff;
-    --ink: #1d1f2e;
-    --muted: #61657d;
-    --accent: #5b5ce6;
-    --accent-bright: #4647c9;
-    --on-accent: #ffffff;
-    --warm: #e2703f;
-    --danger: #c0362c;
-    --line: rgb(91 92 230 / 0.16);
-    --glow: rgb(139 140 255 / 0.22);
-    --dot: rgb(29 31 46 / 0.06);
-    --shadow: 0 1px 2px rgb(29 31 46 / 0.05), 0 8px 24px rgb(29 31 46 / 0.06);
-    color-scheme: light;
-  }
+/* Light theme: chosen with the toggle, or by the system when nothing is chosen
+   (the inline script in index.html sets data-theme before the page draws). */
+:root[data-theme="light"] {
+  --bg: #f5f8f4;
+  --bg-raised: #ffffff;
+  --ink: #1a231d;
+  --muted: #5d6b61;
+  --accent: #2e8a55;
+  --accent-bright: #226e43;
+  --on-accent: #ffffff;
+  --warm: #e2703f;
+  --danger: #c0362c;
+  --line: rgb(46 138 85 / 0.18);
+  --glow: rgb(111 207 142 / 0.22);
+  --dot: rgb(26 35 29 / 0.06);
+  --shadow: 0 1px 2px rgb(26 35 29 / 0.05), 0 8px 24px rgb(26 35 29 / 0.06);
+  color-scheme: light;
 }
 
 * { box-sizing: border-box; }
@@ -63,11 +63,31 @@ body {
 /* ---- header ---------------------------------------------------------------- */
 .page { max-width: 72rem; margin: 0 auto; padding: 0 2rem 4rem; }
 
-.hero { display: flex; align-items: center; gap: 1.75rem; flex-wrap: wrap; padding-top: 3rem; }
+.hero { position: relative; display: flex; align-items: center; gap: 1.75rem; flex-wrap: wrap; padding-top: 3rem; }
+
+.theme-toggle {
+  position: absolute;
+  top: 1.25rem;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: var(--bg-raised);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.theme-toggle:hover { background: var(--bg-raised); border-color: var(--accent); color: var(--accent); }
+.theme-toggle svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.theme-toggle .moon { display: none; }
+:root[data-theme="light"] .theme-toggle .sun { display: none; }
+:root[data-theme="light"] .theme-toggle .moon { display: block; }
 
 .mascot { width: 7rem; height: auto; flex: none; animation: bob 4s ease-in-out infinite; }
 .mascot .body { fill: var(--bg-raised); stroke: var(--line); stroke-width: 2; }
-.mascot .screen { fill: #0d0e16; }
+.mascot .screen { fill: #0c110d; }
 .mascot .eye { fill: var(--accent-bright); animation: blink 5s infinite; transform-box: fill-box; transform-origin: center; }
 .mascot .cheek { fill: var(--warm); opacity: 0.7; }
 .mascot .mouth { fill: none; stroke: var(--accent-bright); stroke-width: 3; stroke-linecap: round; }
@@ -185,7 +205,7 @@ button.danger:hover { background: var(--danger); color: var(--bg); }
   background: #000;
   border-radius: 1.1rem;
   padding: 0.9rem;
-  border: 6px solid #22242f;
+  border: 6px solid #222a24;
   box-shadow: 0 0 0 1px var(--line), 0 10px 30px var(--glow);
 }
 .oled canvas {
@@ -193,7 +213,7 @@ button.danger:hover { background: var(--danger); color: var(--bg); }
   width: 100%;
   aspect-ratio: 2 / 1;
   image-rendering: pixelated;
-  filter: drop-shadow(0 0 4px rgb(220 235 255 / 0.45));
+  filter: drop-shadow(0 0 4px rgb(230 255 236 / 0.4));
 }
 .oled-wait {
   position: absolute;
@@ -203,7 +223,7 @@ button.danger:hover { background: var(--danger); color: var(--bg); }
   margin: 0;
   font-family: var(--f-mono);
   font-size: 0.8rem;
-  color: #5d6175;
+  color: #5d6b61;
 }
 .oled-wait[hidden] { display: none; }
 

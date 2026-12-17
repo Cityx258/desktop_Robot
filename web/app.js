@@ -3,14 +3,11 @@
 // Robot topics (see pi/robot/net.py):
 //   robot/NAME/cmd     <- roam | stop | spin | dance | forward | back | left | right
 //                         | forward-left | forward-right | back-left | back-right
-//                         | sing [song title] | sing-done
 //   robot/NAME/say     <- a phrase, handled as if it had been spoken
 //   robot/NAME/status  -> online | offline
 //   robot/NAME/state   -> JSON (mode, busy, distance_cm, edge, rssi, heard...)
 //   robot/NAME/heard, /answer, /edge, /obstacle -> events for the activity log
 //   robot/NAME/screen  -> the OLED picture: 1024 bytes, 1 bit per pixel, 128x64
-//   robot/NAME/song    -> JSON {title, by, youtube, seconds, started} while singing, "" after
-//                         (this page plays it; "sing-done" on cmd when the video ends)
 
 "use strict";
 
@@ -96,79 +93,8 @@ function onMessage(t, message) {
     case "obstacle":
       log(`Obstacle at ${text} cm, turning away`, true);
       break;
-    case "song":
-      if (text) playSong(JSON.parse(text));
-      else stopSong();
-      break;
   }
 }
-
-// ---------------------------------------------------------------------------
-// Songs: the robot dances, this page plays the official video (YouTube IFrame API)
-// ---------------------------------------------------------------------------
-let player = null;          // YT.Player, made on the first song
-let ytReady = false;
-let pendingSong = null;     // a song that arrived before the YouTube API loaded
-let songId = null;
-
-window.onYouTubeIframeAPIReady = () => {
-  ytReady = true;
-  if (pendingSong) playSong(pendingSong);
-};
-
-function playSong(song) {
-  // Join in where the robot is (the song topic is retained, so a page opened mid-song
-  // catches up); skip a song that's already over.
-  const elapsed = Date.now() / 1000 - song.started;
-  if (elapsed > song.seconds) return;
-  const start = elapsed > 3 ? Math.floor(elapsed) : 0;
-  $("song-title").textContent = `♫ Singing: ${song.title} by ${song.by}`;
-  $("player-box").hidden = false;
-  if (songId !== song.youtube) log(`Singing ${song.title} by ${song.by}`);
-  songId = song.youtube;
-  if (!ytReady) {
-    pendingSong = song;
-    return;
-  }
-  pendingSong = null;
-  if (player) {
-    player.loadVideoById({ videoId: song.youtube, startSeconds: start });
-  } else {
-    player = new YT.Player("player", {
-      videoId: song.youtube,
-      playerVars: { autoplay: 1, start, playsinline: 1, rel: 0 },
-      events: {
-        onReady: (e) => e.target.playVideo(),
-        onStateChange: (e) => {
-          if (e.data === YT.PlayerState.PLAYING) $("tap-to-play").hidden = true;
-          if (e.data === YT.PlayerState.ENDED && songId) send("cmd", "sing-done");
-        },
-      },
-    });
-  }
-  // Browsers may block sound that starts without a click on the page: offer a button.
-  setTimeout(() => {
-    const state = player && player.getPlayerState ? player.getPlayerState() : -1;
-    if (songId && state !== YT.PlayerState.PLAYING && state !== YT.PlayerState.BUFFERING) {
-      $("tap-to-play").hidden = false;
-    }
-  }, 2500);
-}
-
-function stopSong() {
-  pendingSong = null;
-  if (songId) log("Song over");
-  songId = null;
-  if (player && player.stopVideo) player.stopVideo();
-  $("player-box").hidden = true;
-  $("tap-to-play").hidden = true;
-  $("song-title").textContent = "Not singing. Say “sing”, or pick a song:";
-}
-
-$("tap-to-play").addEventListener("click", () => {
-  if (player) player.playVideo();
-  $("tap-to-play").hidden = true;
-});
 
 // The robot's OLED: 128x64, 1 bit per pixel, rows of 16 bytes, high bit = leftmost pixel.
 const screen = $("screen").getContext("2d");

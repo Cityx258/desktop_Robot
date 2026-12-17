@@ -186,6 +186,15 @@ button.danger:hover { background: var(--danger); color: var(--bg); }
 .modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
 .modes button { padding: 0.95rem; font-size: 1rem; }
 
+/* Roam toggle: outlined when stopped, filled and glowing while roaming. */
+#roam-toggle { background: transparent; border: 1px solid var(--teal); color: var(--teal); }
+#roam-toggle:hover { background: color-mix(in srgb, var(--teal) 15%, transparent); }
+#roam-toggle[aria-pressed="true"] {
+  background: var(--teal);
+  color: var(--on-teal);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--teal) 55%, transparent);
+}
+
 .pad {
   display: grid;
   grid-template-areas: ". up ." "left mid right" ". down .";

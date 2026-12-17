@@ -90,7 +90,20 @@ function onMessage(t, message) {
   }
 }
 
+let roaming = false;
+let roamClickedAt = 0;   // the robot reports its mode every 5 s: trust a click for a while
+function setRoaming(on, fromClick = false) {
+  if (fromClick) roamClickedAt = Date.now();
+  else if (Date.now() - roamClickedAt < 6000) return;
+  roaming = on;
+  const b = $("roam-toggle");
+  b.setAttribute("aria-pressed", String(on));
+  b.textContent = on ? "Roaming ✓" : "Roam";
+  b.title = on ? "Click to stop roaming" : "Click to start roaming";
+}
+
 function showState(s) {
+  setRoaming(s.mode === "roam");
   $("st-mode").textContent = s.mode === "roam" ? "roaming" : "stopped";
   $("st-busy").textContent = s.busy || (s.moving ? "moving" : "waiting");
   $("st-distance").textContent = s.distance_cm == null ? "–" : `${s.distance_cm} cm`;
@@ -108,6 +121,17 @@ document.querySelectorAll("[data-cmd]").forEach((b) =>
     log(`Sent: ${b.dataset.cmd}`);
   })
 );
+
+// Roam is a toggle: start roaming, or stop if it's already roaming. The button follows
+// the robot's real mode (from its state messages), and flips right away on click.
+$("roam-toggle").addEventListener("click", () => {
+  const cmd = roaming ? "stop" : "roam";
+  send("cmd", cmd);
+  log(`Sent: ${cmd}`);
+  setRoaming(!roaming, true);
+});
+// Any other stop also ends roaming.
+document.querySelectorAll('[data-cmd="stop"]').forEach((b) => b.addEventListener("click", () => setRoaming(false, true)));
 
 document.querySelectorAll("[data-light]").forEach((b) =>
   b.addEventListener("click", () => {
@@ -147,6 +171,7 @@ function stopDrive() {
   if (driveButton) driveButton.classList.remove("held");
   driveButton = null;
   send("cmd", "stop");
+  setRoaming(false, true);
 }
 document.querySelectorAll("[data-drive]").forEach((b) => {
   b.addEventListener("pointerdown", (e) => {

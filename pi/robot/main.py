@@ -11,8 +11,9 @@ Controls:
                                      again for 1 s to finish (ultrasonic sensor)
     MQTT robot/NAME/cmd              roam | stop | spin | dance
 
-Table edge: the TCRT5000 cuts forward motion the moment it sees no table (in its
-own thread, through the motor guard), then the main loop backs up and turns away.
+Table edge: the TCRT5000 sits well behind the front, so the moment it sees no
+table it starts reversing (in its own thread, through the motor guard), then the
+main loop keeps backing up for EDGE_BACKUP_TIME and turns away.
 
 Obstacles: the HC-SR04 also blocks forward motion while something is closer than
 NEAR_CM. If the distance shrank gradually (driving toward a wall) the robot backs
@@ -84,7 +85,7 @@ class Robot:
         self.drive = Drive()          # required: no motors, no robot
         self._escape = []             # edge escape moves: (left, right, end_time)
         self._edge_seen = False
-        self.edge = _optional("Edge sensor", lambda: EdgeSensor(on_edge=self.drive.stop_forward))
+        self.edge = _optional("Edge sensor", lambda: EdgeSensor(on_edge=self._edge_now))
         if not self.edge:
             log.warning("No edge sensor: keep the robot away from table edges")
         self.distance = _optional("Ultrasonic sensor", DistanceSensor)
@@ -109,6 +110,19 @@ class Robot:
         self._battery_reading = (None, None, None)
         if self.recorder:
             threading.Thread(target=self._preload_speech, daemon=True).start()
+
+    def _edge_now(self):
+        """Edge sensor thread, the moment the table disappears: reverse right away.
+
+        The sensor sits well behind the front of the robot, so there's no time to
+        wait for the main loop. It then keeps backing up and turns away (_check_edge).
+        """
+        if self.busy or self._hand:
+            self.drive.stop_forward()                  # standing still on purpose: just block
+        elif self.drive.reverse_now(config.EDGE_BACKUP_SPEED):
+            log.warning("Table edge: reversing")
+        else:
+            self.drive.stop_forward()
 
     def _block_forward(self):
         """Called by the motors on every speed change: no forward wheel while this is True."""

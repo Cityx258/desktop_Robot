@@ -75,8 +75,9 @@ SPIN_TIME = 6.4                   # s for the "spin" command: a full turn (1.6 s
 DANCE_MOVE_TIME = 1.6             # s each way in the "dance" command (about a quarter turn)
 DANCE_REPEATS = 3                 # one way then the other, this many times
 
-# Table edge: stop at once, back up, turn away, then carry on.
-EDGE_BACKUP_TIME = 0.6            # s
+# Table edge: reverse at once, back up, turn away, then carry on. The sensor is
+# well behind the front of the robot, so back up farther than it went over.
+EDGE_BACKUP_TIME = 1.0            # s
 EDGE_BACKUP_SPEED = 0.7
 EDGE_TURN_TIME = (0.5, 1.0)       # s, random within range
 

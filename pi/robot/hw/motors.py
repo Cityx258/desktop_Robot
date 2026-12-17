@@ -58,6 +58,22 @@ class Drive:
             self._current = [min(v, 0.0) for v in self._current]
             self._apply()
 
+    def reverse_now(self, speed):
+        """Edge emergency: cut forward wheels now and start reversing both at once.
+
+        Called from the edge sensor's thread. Only acts if a wheel was going forward
+        (a robot standing still or already reversing is left alone). The reverse
+        still ramps from zero, so it can't brown out the Pi, but it starts on the
+        very next motor tick instead of waiting for the main loop.
+        """
+        with self._lock:
+            if not any(v > 0.01 for v in self._current):
+                return False
+            self._current = [min(v, 0.0) for v in self._current]
+            self._target = [-abs(speed), -abs(speed)]
+            self._apply()
+            return True
+
     def stop(self):
         """Stop both motors now (no ramp)."""
         with self._lock:

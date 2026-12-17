@@ -45,14 +45,19 @@ class Recorder:
         self._proc = None
         self.path = Path(tempfile.gettempdir()) / f"{config.ROBOT_NAME}-voice.wav"
 
-    def start(self):
+    def start(self, max_time=config.MAX_RECORD_TIME):
         self.stop()
         self._proc = subprocess.Popen(
             ["arecord", "-q", "-D", self.device, "-f", "S16_LE", "-c", "1",
-             "-r", str(config.AUDIO_RATE), "-d", str(config.MAX_RECORD_TIME), str(self.path)],
+             "-r", str(config.AUDIO_RATE), "-d", str(max_time), str(self.path)],
             stderr=subprocess.PIPE)
 
-    def stop(self):
+    @property
+    def recording(self):
+        """True until stop() is called or arecord reaches its time limit."""
+        return self._proc is not None and self._proc.poll() is None
+
+    def stop(self, tail=config.RECORD_TAIL):
         """Stop recording and return the WAV path (None if nothing was recording)."""
         if self._proc is None:
             return None
@@ -60,7 +65,7 @@ class Recorder:
         if proc.poll() is None:
             # Keep recording a moment: people release the button while still saying
             # the last word, and arecord drops what's still in its buffer.
-            time.sleep(config.RECORD_TAIL)
+            time.sleep(tail)
             proc.send_signal(signal.SIGINT)  # arecord finishes the WAV header on SIGINT
         try:
             proc.wait(timeout=2)

@@ -1,4 +1,4 @@
-"""The robot program: roaming, push-to-talk voice commands, MQTT, battery, screen.
+"""The robot program: roaming, voice commands, MQTT, battery, screen.
 
 Run from the project folder:
     .venv/bin/python -m robot.main          # -v for debug logs
@@ -7,10 +7,17 @@ Controls:
     tap the ReSpeaker button         start / stop roaming
     hold the button and talk         voice command, released when done (LEDs blue = listening)
                                      or a question ("what is a comet"), answered on the screen
+    hand in front of the robot 1 s   hands-free voice command: talk, then hand in front
+                                     again for 1 s to finish (ultrasonic sensor)
     MQTT robot/NAME/cmd              roam | stop | spin
 
 Table edge: the TCRT5000 cuts forward motion the moment it sees no table (in its
 own thread, through the motor guard), then the main loop backs up and turns away.
+
+Obstacles: the HC-SR04 also blocks forward motion while something is closer than
+NEAR_CM. If the distance shrank gradually (driving toward a wall) the robot backs
+up and turns away; if it dropped all at once (a hand put in front) it waits, and
+listens once the hand has stayed there NEAR_HOLD_TIME.
 
 Threads: the main loop below owns the motors and runs at 10 Hz. The button, the
 speech worker and MQTT only put commands in a queue, which the main loop handles,
@@ -18,6 +25,7 @@ so nothing else ever touches the motors.
 """
 
 import argparse
+import collections
 import logging
 import queue
 import random
@@ -28,6 +36,7 @@ import time
 
 from robot import ask, config, voice
 from robot.behaviors.roam import Roamer
+from robot.hw.distance import DistanceSensor
 from robot.hw.edge import EdgeSensor
 from robot.hw.motors import Drive
 from robot.net import Link
@@ -76,10 +85,18 @@ class Robot:
         self._escape = []             # edge escape moves: (left, right, end_time)
         self._edge_seen = False
         self.edge = _optional("Edge sensor", lambda: EdgeSensor(on_edge=self.drive.stop_forward))
-        if self.edge:
-            self.drive.block_forward = lambda: self.edge.active
-        else:
+        if not self.edge:
             log.warning("No edge sensor: keep the robot away from table edges")
+        self.distance = _optional("Ultrasonic sensor", DistanceSensor)
+        if not self.distance:
+            log.warning("No ultrasonic sensor: no obstacle stop, no hands-free talking")
+        self.drive.block_forward = self._block_forward
+        self._near = False            # something closer than NEAR_CM (as of the last tick)
+        self._near_since = 0.0
+        self._hand = False            # that something appeared suddenly: a hand, wait for it
+        self._gesture_armed = False   # the space in front was clear since the last gesture
+        self._distances = collections.deque()   # (time, cm, turning) for the last second
+        self._listen_source = None    # button | sensor
         self.roamer = Roamer(self.drive)
         self.battery = _optional("Battery gauge", Battery)
         self.display = _optional("OLED", Display)
@@ -93,6 +110,15 @@ class Robot:
         if self.recorder:
             threading.Thread(target=self._preload_speech, daemon=True).start()
 
+    def _block_forward(self):
+        """Called by the motors on every speed change: no forward wheel while this is True."""
+        if self.edge and self.edge.active:
+            return True
+        try:
+            return bool(self.distance) and self.distance.near
+        except Exception:
+            return False
+
     # -- button / voice (gpiozero and worker threads) -----------------------
     def _setup_button(self):
         from gpiozero import Button
@@ -103,19 +129,13 @@ class Robot:
         return b
 
     def _pressed(self):
-        if self.busy == "thinking":
+        if self.busy:
             return
         self._press_time = time.monotonic()
-        self.busy = "listening"
-        if self.display:
-            self.display.clear_answer()   # show the listening face, not an old answer
-        if self.speaker:
-            self.speaker.stop()           # don't record the robot's own voice
-        if self.recorder:
-            self.recorder.start()
+        self._start_listening("button")
 
     def _released(self):
-        if self.busy != "listening":
+        if self.busy != "listening" or self._listen_source != "button":
             return
         held = time.monotonic() - self._press_time
         wav = self.recorder.stop() if self.recorder else None
@@ -123,6 +143,19 @@ class Robot:
             self.busy = None
             self.commands.put(("toggle",))
             return
+        self._think(wav)
+
+    def _start_listening(self, source, max_time=config.MAX_RECORD_TIME):
+        self._listen_source = source
+        self.busy = "listening"
+        if self.display:
+            self.display.clear_answer()   # show the listening face, not an old answer
+        if self.speaker:
+            self.speaker.stop()           # don't record the robot's own voice
+        if self.recorder:
+            self.recorder.start(max_time)
+
+    def _think(self, wav):
         self.busy = "thinking"
         threading.Thread(target=self._understand, args=(wav,), daemon=True).start()
 
@@ -165,7 +198,7 @@ class Robot:
     # -- main loop (main thread only) ----------------------------------------
     def run(self):
         self.link.start()
-        log.info("Ready. Tap the button to roam, hold it to talk.")
+        log.info("Ready. Tap the button to roam, hold it (or a hand in front for 1 s) to talk.")
         if config.ROAM_ON_START:
             self._check_battery()                  # don't start roaming on a low battery
             self.commands.put(("robot", "roam"))
@@ -175,7 +208,8 @@ class Robot:
             self._handle_commands(now)
 
             self._check_edge(now)
-            if self.busy:                                  # listening: keep motors quiet
+            self._check_distance(now)
+            if self.busy or self._hand:                    # listening, or a hand in front
                 self.drive.set(0, 0)
             elif self._escape:
                 left, right, _ = self._escape[0]
@@ -223,6 +257,75 @@ class Robot:
             # Backed up and still no table (lifted, or stuck on the edge): wait, don't turn.
             self._escape = []
             log.warning("Still no table after backing up: waiting")
+
+    def _check_distance(self, now):
+        """Obstacles and the hands-free talk gesture, from the ultrasonic sensor."""
+        if not self.distance:
+            return
+        try:
+            cm = self.distance.cm
+        except Exception as e:
+            log.debug("distance read failed: %s", e)
+            return
+        near = cm < config.NEAR_CM
+
+        # What the sensor saw just before now, to tell a hand from a wall.
+        while self._distances and now - self._distances[0][0] > 1.0:
+            self._distances.popleft()
+        recent = [(d, turning) for t, d, turning in self._distances
+                  if now - t <= config.SUDDEN_WINDOW]
+        self._distances.append((now, cm, self.drive.turning))
+
+        if near and not self._near:
+            self.drive.stop_forward()                  # no crash, whatever it turns out to be
+            self._near_since = now
+            sudden = (any(d >= config.NEAR_CM + config.SUDDEN_JUMP_CM for d, _ in recent)
+                      and not any(turning for _, turning in recent))
+            moving_on = self.mode == "roam" or self._escape or now < self._spin_until
+            if self.busy:
+                pass                                   # already listening or thinking
+            elif sudden or not moving_on:
+                log.info("Something in front (%.0f cm): waiting for a hand", cm)
+                self._hand = True
+            else:
+                log.warning("Obstacle at %.0f cm: turning away", cm)
+                self.link.publish(f"{config.TOPIC}/obstacle", f"{cm:.0f}")
+                self._flash = ("error", now + 1.5)
+                self._spin_until = 0
+                b, t = config.EDGE_BACKUP_SPEED, config.TURN_SPEED
+                sign = random.choice((1, -1))
+                end_back = now + config.OBSTACLE_BACKUP_TIME
+                self._escape = [(-b, -b, end_back),
+                                (sign * t, -sign * t, end_back + random.uniform(*config.EDGE_TURN_TIME))]
+        elif not near:
+            self._gesture_armed = True                 # cleared: the next gesture counts
+            if self._hand:
+                log.info("Gone")
+                self._hand = False
+        self._near = near
+
+        held = near and now - self._near_since >= config.NEAR_HOLD_TIME
+        if self._hand and held and not self.recorder:
+            self._hand = False                         # can't listen: don't stay frozen
+        if self._hand and held and self._gesture_armed and not self.busy and self.recorder:
+            log.info("Hand held in front: listening")
+            self._hand = False
+            self._gesture_armed = False
+            self._start_listening("sensor", config.SENSOR_MAX_RECORD_TIME)
+        elif self.busy == "listening" and self._listen_source == "sensor":
+            if held and self._gesture_armed:
+                log.info("Hand held in front again: done listening")
+            elif not self.recorder.recording:
+                log.info("Listened %d s without the closing gesture: done listening",
+                         config.SENSOR_MAX_RECORD_TIME)
+            else:
+                return
+            self._gesture_armed = False
+            wav = self.recorder.stop(tail=0)
+            if wav is None:
+                self.busy = None
+            else:
+                self._think(wav)
 
     def _handle_commands(self, now):
         while True:
@@ -332,6 +435,7 @@ class Robot:
             "rssi": _wifi_rssi(),
             "heard": self.heard,
             "edge": bool(self.edge and self.edge.active),
+            "distance_cm": round(self._distances[-1][1]) if self._distances else None,
         }
 
     def _update_leds(self, now):
@@ -371,7 +475,7 @@ class Robot:
     def close(self):
         self.drive.close()
         for part in (self.recorder, self.speaker, self.button, self.leds, self.display, self.battery,
-                     self.edge):
+                     self.edge, self.distance):
             if part is None:
                 continue
             try:

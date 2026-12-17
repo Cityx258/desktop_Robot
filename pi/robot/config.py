@@ -27,11 +27,18 @@ CHARGER_PIN = 4               # UPS-Lite charger-present (7), HIGH = plugged in
 #   2, 3   I2C bus (OLED, fuel gauge, WM8960 codec)
 #   18-21  ReSpeaker I2S audio
 #   10, 11 ReSpeaker APA102 LEDs (SPI0)
-# Free: 16, 23, 24, 25, 26, 27 (+ 14, 15). The HC-SR04 is planned on 23 (TRIG) and 24 (ECHO).
+# Free: 16, 25, 26, 27 (+ 14, 15).
 
 # TCRT5000 edge sensor, front centre, pointing down. D0 -> GPIO22 (15), VCC 3.3V (17), GND (25).
 EDGE_PIN = 22
 EDGE_LEVEL = 1                # pin level when the sensor is over the edge (1 = HIGH)
+
+# HC-SR04 ultrasonic sensor, front. VCC 5V (2), GND (30), TRIG GPIO23 (16),
+# ECHO GPIO24 (18) through a 1 kOhm / 2 kOhm divider (5 V echo -> 3.3 V).
+ULTRASONIC_TRIG_PIN = 23
+ULTRASONIC_ECHO_PIN = 24
+ULTRASONIC_MAX_CM = 200       # farther, or no echo, reads as this
+ULTRASONIC_SAMPLES = 3        # median of the last N readings (~16/s): small = reacts fast
 
 # ---------------------------------------------------------------------------
 # I2C / SPI
@@ -56,7 +63,7 @@ MOTOR_TICK = 0.02             # s between ramp steps
 # ---------------------------------------------------------------------------
 # Roaming (speeds are fractions of MAX_DUTY)
 # ---------------------------------------------------------------------------
-ROAM_ON_START = True              # start roaming as soon as the program starts
+ROAM_ON_START = False             # True = start roaming as soon as the program starts
 ROAM_SPEED = 1.0                  # full speed within MAX_DUTY
 TURN_SPEED = 0.7
 ROAM_FORWARD_TIME = (3.0, 7.0)    # s, random within range
@@ -88,6 +95,21 @@ MAX_RECORD_TIME = 6           # s
 RECORD_TAIL = 0.6             # s, keep recording after the button is released
 AUDIO_RATE = 16000
 AUDIO_DEVICE = ""             # "" = find the ReSpeaker automatically
+
+# Hands-free talking with the ultrasonic sensor: hold a hand in front of the robot
+# to start listening, talk, then hold the hand in front again to stop.
+NEAR_CM = 15                  # "right in front" is closer than this
+NEAR_HOLD_TIME = 1.0          # s the hand must stay there, to start and to stop
+SENSOR_MAX_RECORD_TIME = 20   # s, stops by itself if the second hand gesture never comes
+
+# Hand or wall? Driving toward a wall, the distance shrinks gradually. A hand put in
+# front makes it drop all at once. "All at once" = within SUDDEN_WINDOW the distance
+# was at least NEAR_CM + SUDDEN_JUMP_CM, and the robot wasn't turning (a turn sweeps
+# the sensor across things, which also looks sudden).
+SUDDEN_WINDOW = 0.2           # s (a wall at 1 m/s closes only 20 cm in that time)
+SUDDEN_JUMP_CM = 25
+# Something close that isn't a hand: back up and turn away (like the table edge).
+OBSTACLE_BACKUP_TIME = 0.4    # s
 
 # ---------------------------------------------------------------------------
 # Status

@@ -177,12 +177,13 @@ sudo systemctl enable --now robot            # or: start at every boot
 journalctl -fu robot                         # logs of the service
 ```
 
-It starts **roaming** right away (`ROAM_ON_START` in `pi/robot/config.py`). Then:
+It starts **stopped**: tap the button or say "start roaming" to make it roam (`ROAM_ON_START` in `pi/robot/config.py` makes it roam right away instead). Then:
 
 | Do | Result |
 |---|---|
 | Tap the ReSpeaker button | Start / stop roaming (LEDs dim green while roaming) |
 | Hold the button, talk, release | Voice command. Blue = listening, amber = thinking, green = done, red = not understood |
+| Hand in front of the robot (under 15 cm) for 1 s, talk, hand in front again for 1 s | Same voice command, hands-free (ultrasonic sensor). It stops listening by itself after 20 s |
 | "turn on the light" / "turn the light off" | Sent to the ESP32 lamp |
 | "start roaming" / "stop" / "spin" | Robot commands |
 | "what is a black hole" / "who is Marie Curie" / "tell me about Mars" | Looked up on Wikipedia, answer scrolls on the screen |
@@ -191,7 +192,11 @@ It starts **roaming** right away (`ROAM_ON_START` in `pi/robot/config.py`). Then
 | `mosquitto_pub -h localhost -t robot/mikubot/cmd -m roam` | Same commands from the laptop (`stop`, `spin`) |
 | `mosquitto_sub -h localhost -t 'robot/#' -v` | Watch the robot's state, status and what it heard |
 
-The motors stop while you hold the button, so their noise doesn't end up in the recording.
+The motors stop while it listens, so their noise doesn't end up in the recording.
+The ultrasonic sensor also stops it before it hits something: when the distance shrinks
+gradually (driving toward a wall) it backs up and turns away; when it drops all at once
+(a hand put in front) it waits for the hand gesture instead. Tune `NEAR_CM`,
+`SUDDEN_JUMP_CM` and `SUDDEN_WINDOW` in `pi/robot/config.py`.
 Speech recognition uses Google's service, so **the Pi needs internet** (the hotspot has it).
 The OLED shows the robot's face: it blinks, looks toward its turns while roaming, opens
 its eyes wide while listening, looks up while thinking, smiles when a command worked, looks

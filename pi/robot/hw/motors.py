@@ -4,8 +4,9 @@
   can never over-drive the 3.3V motors.
 - Speed-ups are ramped over config.RAMP_TIME so motor inrush can't brown out the Pi.
   Slowing down and stopping happen immediately.
-- While `block_forward()` returns True (the edge sensor sees no table), no wheel
-  may turn forward: those wheels are held at 0 and only reversing is allowed.
+- While `block_forward()` returns True (the edge sensor sees no table, or something
+  is right in front), no wheel may turn forward: those wheels are held at 0 and only
+  reversing is allowed.
 
 Test on its own:
     python -m robot.hw.motors          # each motor forward then backward, slowly
@@ -33,7 +34,7 @@ class Drive:
             m.forward_device.frequency = config.PWM_FREQUENCY
             m.backward_device.frequency = config.PWM_FREQUENCY
         self._signs = (-1 if config.INVERT_LEFT else 1, -1 if config.INVERT_RIGHT else 1)
-        self.block_forward = lambda: False      # set by main.py to the edge sensor
+        self.block_forward = lambda: False      # set by main.py to the edge/distance sensors
 
         self._lock = threading.Lock()
         self._target = [0.0, 0.0]
@@ -63,6 +64,12 @@ class Drive:
             self._target = [0.0, 0.0]
             self._current = [0.0, 0.0]
             self._apply()
+
+    @property
+    def turning(self):
+        """True while the wheels are asked to turn at different speeds."""
+        with self._lock:
+            return abs(self._target[0] - self._target[1]) > 0.1
 
     @property
     def moving(self):

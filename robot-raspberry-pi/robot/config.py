@@ -15,10 +15,13 @@ from pathlib import Path
 LEFT_MOTOR_PINS = (5, 6)      # IN1 (29), IN2 (31) -> OUT1/OUT2, motor A
 RIGHT_MOTOR_PINS = (12, 13)   # IN3 (32), IN4 (33) -> OUT3/OUT4, motor B
 
-# Directions checked on the robot (both wheels forward). Fix direction/side here, never in calling code.
-SWAP_LEFT_RIGHT = False
-INVERT_LEFT = False
-INVERT_RIGHT = True
+# Directions checked on the robot (both wheels forward, and left/right from the web remote).
+# Fix direction/side here, never in calling code. Motor A (LEFT_MOTOR_PINS) is on the
+# robot's right side, so the sides are swapped; INVERT_* apply after the swap, so motor B
+# (the one that runs backwards) is now the "left" one.
+SWAP_LEFT_RIGHT = True
+INVERT_LEFT = True
+INVERT_RIGHT = False
 
 BUTTON_PIN = 17               # ReSpeaker button (11), active low
 CHARGER_PIN = 4               # UPS-Lite charger-present (7), HIGH = plugged in
@@ -76,6 +79,7 @@ DANCE_MOVE_TIME = 1.6             # s each way in the "dance" command (about a q
 DANCE_REPEATS = 3                 # one way then the other, this many times
 RANDOM_DANCE_EVERY = (60, 180)    # s: while roaming, it dances by itself now and then (None = never)
 REMOTE_MOVE_TIME = 0.5            # s per forward/back/left/right command from the web remote
+CURVE_INNER = 0.4                 # inner wheel speed (share of the outer) for forward-left etc.
 
 # ---------------------------------------------------------------------------
 # Personality

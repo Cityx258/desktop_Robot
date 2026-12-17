@@ -8,6 +8,7 @@ Topics (NAME = robot name from robot.conf):
     robot/NAME/screen   -> the OLED picture: 1024 bytes, 1 bit per pixel (128x64), retained
     robot/NAME/cmd      <- roam | stop | spin | dance (same words as the voice commands)
                            | forward | back | left | right (one short move, for remote driving)
+                           | forward-left | forward-right | back-left | back-right (curves)
     robot/NAME/say      <- a phrase, handled exactly as if it had been spoken
                            ("what time is it", "turn on the light"); used by web/
     <device>/set        -> ON | OFF | TOGGLE        voice device commands (e.g. the lamp)

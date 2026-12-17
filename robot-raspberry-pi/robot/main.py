@@ -10,6 +10,7 @@ Controls:
     hand in front of the robot 1 s   hands-free voice command: talk, then hand in front
                                      again for 1 s to finish (ultrasonic sensor)
     MQTT robot/NAME/cmd              roam | stop | spin | dance | forward | back | left | right
+                                     | forward-left | forward-right | back-left | back-right
     MQTT robot/NAME/say              a typed phrase, handled as if spoken (web/ remote)
 
 Table edge: the TCRT5000 sits well behind the front, so the moment it sees no
@@ -55,6 +56,11 @@ DRIVE_MOVES = {
     "back": (-config.ROAM_SPEED, -config.ROAM_SPEED),
     "left": (-config.TURN_SPEED, config.TURN_SPEED),
     "right": (config.TURN_SPEED, -config.TURN_SPEED),
+    # Two arrows at once: drive and curve (the inner wheel slower).
+    "forward-left": (config.ROAM_SPEED * config.CURVE_INNER, config.ROAM_SPEED),
+    "forward-right": (config.ROAM_SPEED, config.ROAM_SPEED * config.CURVE_INNER),
+    "back-left": (-config.ROAM_SPEED * config.CURVE_INNER, -config.ROAM_SPEED),
+    "back-right": (-config.ROAM_SPEED, -config.ROAM_SPEED * config.CURVE_INNER),
 }
 
 

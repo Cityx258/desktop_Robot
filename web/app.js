@@ -2,6 +2,7 @@
 //
 // Robot topics (see pi/robot/net.py):
 //   robot/NAME/cmd     <- roam | stop | spin | dance | forward | back | left | right
+//                         | forward-left | forward-right | back-left | back-right
 //   robot/NAME/say     <- a phrase, handled as if it had been spoken
 //   robot/NAME/status  -> online | offline
 //   robot/NAME/state   -> JSON (mode, busy, distance_cm, edge, rssi, heard...)
@@ -156,32 +157,55 @@ $("say-form").addEventListener("submit", (e) => {
 });
 document.querySelectorAll("[data-say]").forEach((b) => b.addEventListener("click", () => say(b.dataset.say)));
 
-// Hold-to-drive: send the move now, then keep repeating it until released.
+// Hold-to-drive. Every arrow held (keys, or fingers on the pad) is in `held`; two at once
+// combine, e.g. forward + left = "forward-left" (forward, curving left). The move is sent
+// now and repeated until everything is released, then the robot gets "stop".
+const held = new Set();
 let driveTimer = null;
-let driveButton = null;
-function startDrive(direction, button) {
-  stopDrive();
-  driveButton = button;
-  if (button) button.classList.add("held");
-  send("cmd", direction);
-  driveTimer = setInterval(() => send("cmd", direction), DRIVE_REPEAT_MS);
+let driveMove = null;
+
+function currentMove() {
+  const v = held.has("forward") === held.has("back") ? "" : held.has("forward") ? "forward" : "back";
+  const h = held.has("left") === held.has("right") ? "" : held.has("left") ? "left" : "right";
+  return v && h ? `${v}-${h}` : v || h || null;
 }
-function stopDrive() {
-  if (!driveTimer) return;
+
+function updateDrive() {
+  document.querySelectorAll("[data-drive]").forEach((b) => b.classList.toggle("held", held.has(b.dataset.drive)));
+  const move = currentMove();
+  if (move === driveMove) return;
   clearInterval(driveTimer);
   driveTimer = null;
-  if (driveButton) driveButton.classList.remove("held");
-  driveButton = null;
-  send("cmd", "stop");
+  driveMove = move;
+  if (move) {
+    send("cmd", move);
+    driveTimer = setInterval(() => send("cmd", move), DRIVE_REPEAT_MS);
+  } else {
+    send("cmd", "stop");
+  }
 }
+
+function press(direction) {
+  held.add(direction);
+  updateDrive();
+}
+function release(direction) {
+  held.delete(direction);
+  updateDrive();
+}
+function stopDrive() {
+  held.clear();
+  if (driveMove) updateDrive();
+}
+
 document.querySelectorAll("[data-drive]").forEach((b) => {
   b.addEventListener("pointerdown", (e) => {
     e.preventDefault();
     b.setPointerCapture(e.pointerId);
-    startDrive(b.dataset.drive, b);
+    press(b.dataset.drive);
   });
-  b.addEventListener("pointerup", stopDrive);
-  b.addEventListener("pointercancel", stopDrive);
+  b.addEventListener("pointerup", () => release(b.dataset.drive));
+  b.addEventListener("pointercancel", () => release(b.dataset.drive));
   b.addEventListener("contextmenu", (e) => e.preventDefault());   // long press on phones
 });
 
@@ -190,7 +214,7 @@ document.addEventListener("keydown", (e) => {
   if (e.target.tagName === "INPUT") return;
   if (KEYS[e.key]) {
     e.preventDefault();
-    if (!e.repeat) startDrive(KEYS[e.key], document.querySelector(`[data-drive="${KEYS[e.key]}"]`));
+    if (!e.repeat) press(KEYS[e.key]);
   } else if (e.key === " ") {
     e.preventDefault();
     stopDrive();
@@ -198,7 +222,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 document.addEventListener("keyup", (e) => {
-  if (KEYS[e.key]) stopDrive();
+  if (KEYS[e.key]) release(KEYS[e.key]);
 });
 window.addEventListener("blur", stopDrive);   // never keep driving after leaving the page
 

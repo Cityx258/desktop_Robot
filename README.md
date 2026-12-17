@@ -201,7 +201,7 @@ gradually (driving toward a wall) it backs up and turns away; when it drops all 
 (a hand put in front) it waits for the hand gesture instead. Tune `NEAR_CM`,
 `SUDDEN_JUMP_CM` and `SUDDEN_WINDOW` in `robot-raspberry-pi/robot/config.py`.
 Speech recognition uses Google's service, so **the Pi needs internet** (the hotspot has it).
-The OLED shows the robot's face, two big rounded eyes with a shine, rosy cheeks and a small mouth: it blinks, looks toward its turns while roaming, opens
+The OLED shows the robot's face, a little robot with rounded-square eyes and a smile made of LED segments: it blinks, looks toward its turns while roaming, opens
 its eyes wide while listening, looks up while thinking, smiles when a command worked, looks scared at the table edge, looks
 confused when it didn't, and gets sleepy on low battery. Preview on a computer:
 `cd robot-raspberry-pi && python -m robot.face` (writes `face_preview.png`).

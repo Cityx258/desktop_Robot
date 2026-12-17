@@ -15,6 +15,15 @@ All devices (broker laptop, Pi, ESP32) must be on the **same Wi-Fi**, and it mus
 turn on "Extend compatibility". If the school Wi-Fi blocks devices from talking to
 each other, use the hotspot.
 
+## Demo videos
+
+The robot moving around and responding to commands. Click a picture to play the video.
+
+| Demo 1 (56 s) | Demo 2 (1 min 23 s) |
+|---|---|
+| <a href="docs/Videos/Demo1.mp4"><img src="docs/Videos/Demo1.jpg" alt="Demo 1: the robot on the floor" width="240"></a> | <a href="docs/Videos/Demo2.mp4"><img src="docs/Videos/Demo2.jpg" alt="Demo 2: the robot driving" width="240"></a> |
+| [Demo1.mp4](docs/Videos/Demo1.mp4) | [Demo2.mp4](docs/Videos/Demo2.mp4) |
+
 ## What's in this folder
 
 | Folder | Runs on | What's in it |
@@ -27,7 +36,7 @@ each other, use the hotspot.
 | `web/` | Laptop (browser) | The web remote: drive the robot, change modes, type questions, see its status |
 | `scripts/` | Laptop | **Demo helpers**: start/stop everything, watch, send commands, robot logs/reboot/shutdown. See `scripts/README.md` |
 | `esp32_light/` | ESP32 | Arduino sketch for the lamp. `set_wifi.sh` writes the Wi-Fi into `config.h` |
-| `docs/` | | `RobotProjectInfo.md` (hardware, pin map), `BOM.ods`, `wiring.svg` (LED), `cahierDesCharges.pdf` (old plan, outdated) |
+| `docs/` | | `RobotProjectInfo.md` (hardware, pin map), `BOM.ods`, `wiring.svg` (LED), `cahierDesCharges.pdf` (old plan, outdated), `Videos/` (demo videos) |
 | `archive-old-versions/` | | Earlier approaches, no longer used: SD card prep + USB networking, the first voice script |
 
 Do the parts in order: each one tests itself before the next.

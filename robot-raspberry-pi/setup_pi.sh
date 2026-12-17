@@ -1,6 +1,6 @@
 #!/bin/bash
 # One-time setup of the robot on the Pi Zero (Raspberry Pi OS Lite, trixie).
-# Run it on the Pi, in the folder the pi/ files were copied to (~/desktop_Robot): ./setup_pi.sh
+# Run it on the Pi, in ~/desktop_Robot/robot-raspberry-pi: ./setup_pi.sh
 # As root: sudo ROBOT_USER=<user> ./setup_pi.sh
 # Safe to run again: every step checks before changing anything.
 set -e

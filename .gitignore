@@ -19,3 +19,6 @@ pc/card-logs.txt
 .DS_Store
 ~$*
 .~lock.*
+
+# Scripts: web server pid and log
+scripts/.run/

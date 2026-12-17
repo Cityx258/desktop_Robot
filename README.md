@@ -4,7 +4,7 @@ A small robot on a Pi Zero that roams around and takes voice commands. Say
 "turn on the light" and a red LED on an ESP32 turns on, through an MQTT broker.
 
 ```
-voice -> ReSpeaker HAT -> Pi Zero robot (pi/robot/) -> MQTT broker (laptop) -> ESP32 -> LED
+voice -> ReSpeaker HAT -> Pi Zero robot (robot-raspberry-pi/robot/) -> MQTT broker (laptop) -> ESP32 -> LED
 ```
 
 The broker runs on a laptop on the local network instead of online, because school
@@ -19,15 +19,16 @@ each other, use the hotspot.
 
 | Folder | Runs on | What's in it |
 |---|---|---|
-| `pi/` | Pi | Everything the robot needs. Copied as-is to `~/desktop_Robot` on the Pi |
-| `pi/robot/` | Pi | The robot program: roaming, voice commands, battery, screen |
-| `pi/setup_pi.sh`, `pi/requirements.txt` | Pi | One-time install for the robot |
-| `pi/robot.conf.example` | Pi | Per-robot settings (name, broker). Copied to `robot.conf` (not committed) |
+| `robot-raspberry-pi/` | Pi | Everything the robot needs (the repo is cloned to `~/desktop_Robot` on the Pi) |
+| `robot-raspberry-pi/robot/` | Pi | The robot program: roaming, voice commands, battery, screen |
+| `robot-raspberry-pi/setup_pi.sh`, `robot-raspberry-pi/requirements.txt` | Pi | One-time install for the robot |
+| `robot-raspberry-pi/robot.conf.example` | Pi | Per-robot settings (name, broker). Copied to `robot.conf` (not committed) |
 | `broker/` | Laptop | `broker.sh` starts/stops the MQTT broker, with `mosquitto-demo.conf` |
 | `web/` | Laptop (browser) | The web remote: drive the robot, change modes, type questions, see its status |
+| `scripts/` | Laptop | **Demo helpers**: start/stop everything, watch, send commands, robot logs/reboot/shutdown. See `scripts/README.md` |
 | `esp32_light/` | ESP32 | Arduino sketch for the lamp. `set_wifi.sh` writes the Wi-Fi into `config.h` |
 | `docs/` | | `RobotProjectInfo.md` (hardware, pin map), `BOM.ods`, `wiring.svg` (LED), `cahierDesCharges.pdf` (old plan, outdated) |
-| `old/` | | Earlier approaches, no longer used: SD card prep + USB networking, the first voice script |
+| `archive-old-versions/` | | Earlier approaches, no longer used: SD card prep + USB networking, the first voice script |
 
 Do the parts in order: each one tests itself before the next.
 
@@ -117,7 +118,7 @@ The LED turns on and off. If it never lights, the LED is backwards: flip it.
 
 ## Part 3: The robot (Pi Zero)
 
-Hardware and pins: see `docs/RobotProjectInfo.md`. All pins and limits are in `pi/robot/config.py`.
+Hardware and pins: see `docs/RobotProjectInfo.md`. All pins and limits are in `robot-raspberry-pi/robot/config.py`.
 The robot runs on a **Pi Zero 2 W** (the first Pi Zero W's I2C pins are damaged).
 
 ### SD card and network
@@ -144,7 +145,7 @@ Find the Pi's IP from the PC: `nmap -sn 192.168.2.0/24 | grep -i -A2 miku`.
 ssh mikubot@<pi-ip>
 sudo apt install -y git
 git clone https://github.com/Cityx258/desktop_Robot.git ~/desktop_Robot
-cd ~/desktop_Robot/pi
+cd ~/desktop_Robot/robot-raspberry-pi
 ./setup_pi.sh                    # 10-20 min on a Pi Zero; reboot + run again if it says so
 nano robot.conf                  # [mqtt] host = the broker's IP
 sudo systemctl enable --now robot   # start now and at every boot
@@ -168,7 +169,7 @@ arecord -D plughw:CARD=wm8960soundcard,DEV=0 -f S16_LE -r 16000 -d 3 t.wav && ap
 ```
 
 A motor going the wrong way, or left/right swapped: fix `SWAP_LEFT_RIGHT` / `INVERT_*`
-in `pi/robot/config.py`.
+in `robot-raspberry-pi/robot/config.py`.
 
 ### Run
 
@@ -178,7 +179,7 @@ sudo systemctl enable --now robot            # or: start at every boot
 journalctl -fu robot                         # logs of the service
 ```
 
-It starts **stopped**: tap the button or say "start roaming" to make it roam (`ROAM_ON_START` in `pi/robot/config.py` makes it roam right away instead). Then:
+It starts **stopped**: tap the button or say "start roaming" to make it roam (`ROAM_ON_START` in `robot-raspberry-pi/robot/config.py` makes it roam right away instead). Then:
 
 | Do | Result |
 |---|---|
@@ -197,12 +198,12 @@ The motors stop while it listens, so their noise doesn't end up in the recording
 The ultrasonic sensor also stops it before it hits something: when the distance shrinks
 gradually (driving toward a wall) it backs up and turns away; when it drops all at once
 (a hand put in front) it waits for the hand gesture instead. Tune `NEAR_CM`,
-`SUDDEN_JUMP_CM` and `SUDDEN_WINDOW` in `pi/robot/config.py`.
+`SUDDEN_JUMP_CM` and `SUDDEN_WINDOW` in `robot-raspberry-pi/robot/config.py`.
 Speech recognition uses Google's service, so **the Pi needs internet** (the hotspot has it).
 The OLED shows the robot's face, a kawaii face wearing a headset: it blinks, looks toward its turns while roaming, opens
 its eyes wide while listening, looks up while thinking, smiles when a command worked, looks scared at the table edge, looks
 confused when it didn't, and gets sleepy on low battery. Preview on a computer:
-`cd pi && python -m robot.face` (writes `face_preview.png`).
+`cd robot-raspberry-pi && python -m robot.face` (writes `face_preview.png`).
 
 **Questions** need internet (free services, no account or key). The answer scrolls on the
 OLED, is published on `robot/<name>/answer`, and is read out loud if a speaker is plugged
@@ -216,13 +217,13 @@ and turns away. Lifted or still over the edge, it shivers with a scared face (mo
 back and forth in place) until it sees the table again. A loose D0 wire reads as an edge, so
 the robot refuses to go forward.
 Test the sensor alone: `.venv/bin/python -m robot.hw.edge`. If "edge" and "table" are swapped,
-set `EDGE_LEVEL = 0` in `pi/robot/config.py`.
+set `EDGE_LEVEL = 0` in `robot-raspberry-pi/robot/config.py`.
 
 Purple LEDs = no broker: the robot keeps roaming and obeying "roam/stop/spin/dance" anyway.
 
 Motor speed-ups ramp over 0.25 s so the single battery doesn't brown out the Pi.
 Below 15 % battery the robot stops roaming; below 5 % (or 3.4 V) it shuts the Pi down
-cleanly (the UPS switch is a hard cut). Thresholds are in `pi/robot/config.py`.
+cleanly (the UPS switch is a hard cut). Thresholds are in `robot-raspberry-pi/robot/config.py`.
 
 ---
 
@@ -233,7 +234,8 @@ keys), switch modes (roam, stop, spin, dance), type a question or command as if 
 it, turn the light on and off, and watch its status and what it hears.
 
 The browser talks to the broker over WebSockets (port 9001, in `broker/mosquitto-demo.conf`),
-so start the broker first, then serve the page from the laptop:
+so start the broker first, then serve the page from the laptop. `scripts/demo-start.sh` does
+both and opens the page; by hand:
 
 ```bash
 broker/broker.sh start
@@ -259,7 +261,7 @@ so the page works without internet (only the fonts need it).
 | The IP changed (new network) | Update `MQTT_HOST` in `config.h`, re-upload; update `host` in `robot.conf` on the Pi |
 | Robot: `ReSpeaker not found` | Check `dtoverlay=wm8960-soundcard` in `/boot/firmware/config.txt`, reboot, `arecord -l` |
 | Robot: recording is silent | Run `./setup_pi.sh` again on the Pi (sets the mic levels), or `alsamixer -c wm8960soundcard` |
-| Robot: Pi reboots when motors start | Brownout: lower `ROAM_SPEED` or raise `RAMP_TIME` in `pi/robot/config.py` |
+| Robot: Pi reboots when motors start | Brownout: lower `ROAM_SPEED` or raise `RAMP_TIME` in `robot-raspberry-pi/robot/config.py` |
 | Robot: screen says `no broker` | Wrong `host` in `robot.conf`, broker stopped, or not on the same Wi-Fi |
 
 ## MQTT topics

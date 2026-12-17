@@ -40,6 +40,9 @@ class Drive:
         self._target = [0.0, 0.0]
         self._current = [0.0, 0.0]
         self._full_reverse_until = 0.0          # edge emergency: full reverse until then (monotonic)
+        self._shiver = 0.0                      # > 0: rumbling at this speed (see shiver())
+        self._shiver_sign = 1
+        self._shiver_ticks = 0
         self._running = True
         self._thread = threading.Thread(target=self._loop, name="motors", daemon=True)
         self._thread.start()
@@ -72,6 +75,7 @@ class Drive:
         driving resumes. stop() ends it at once.
         """
         with self._lock:
+            self._shiver = 0.0
             self._full_reverse_until = time.monotonic() + seconds
             self._target = [0.0, 0.0]                    # what's left once it's over
             self._current = [-1.0, -1.0]
@@ -85,6 +89,19 @@ class Drive:
                 self._full_reverse_until = min(self._full_reverse_until,
                                                time.monotonic() + seconds)
 
+    def shiver(self, speed):
+        """Rumble in place: both wheels flip between back and forward every SHIVER_PULSE.
+
+        speed 0 stops it. Pulses are too short to move the robot, and the forward ones
+        are weaker (SHIVER_FORWARD_SHARE), so if it drifts at all it drifts backward.
+        While shivering, set() targets wait.
+        """
+        with self._lock:
+            if speed <= 0 and self._shiver > 0:
+                self._current = [0.0, 0.0]
+                self._apply()
+            self._shiver = max(0.0, float(speed))
+
     @property
     def reversing_hard(self):
         """True during an edge emergency (reverse_now)."""
@@ -94,6 +111,7 @@ class Drive:
         """Stop both motors now (no ramp)."""
         with self._lock:
             self._full_reverse_until = 0.0
+            self._shiver = 0.0
             self._target = [0.0, 0.0]
             self._current = [0.0, 0.0]
             self._apply()
@@ -106,8 +124,8 @@ class Drive:
 
     @property
     def moving(self):
-        """Driving somewhere."""
-        return any(abs(v) > 0.01 for v in self._current)
+        """Driving somewhere (a shiver doesn't count)."""
+        return self._shiver == 0 and any(abs(v) > 0.01 for v in self._current)
 
     def close(self):
         self._running = False
@@ -127,6 +145,15 @@ class Drive:
                     self._full_reverse_until = 0.0             # over: stop, then normal driving
                     self._current = [0.0, 0.0]
                     self._apply()
+                if self._shiver > 0:
+                    self._shiver_ticks -= 1
+                    if self._shiver_ticks <= 0:                 # flip direction every SHIVER_PULSE
+                        self._shiver_ticks = max(1, round(config.SHIVER_PULSE / config.MOTOR_TICK))
+                        self._shiver_sign = -self._shiver_sign
+                        v = self._shiver * (config.SHIVER_FORWARD_SHARE if self._shiver_sign > 0 else -1)
+                        self._current = [v, v]
+                        self._apply()
+                    continue
                 changed = False
                 for i in (0, 1):
                     cur, tgt = self._current[i], self._target[i]

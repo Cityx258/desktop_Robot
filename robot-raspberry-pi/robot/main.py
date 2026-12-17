@@ -16,7 +16,9 @@ Controls:
 Table edge: the TCRT5000 sits well behind the front, so the moment it sees no
 table both wheels go to full power in reverse (from the sensor's own thread,
 through the motor guard) until it sees the table again, then a little more, then
-it turns away (EDGE_MAX_REVERSE at most). If it still sees
+it turns away. After EDGE_MAX_REVERSE with still no table (lifted, or stuck), it
+shivers with a scared face (motors rumbling back and forth in place) until it sees
+the table again. If it still sees
 no table after that (or is lifted, or put down over an edge), it stays still with a
 scared, trembling face until it sees the table again.
 
@@ -109,6 +111,7 @@ class Robot:
         self._escape = []             # edge escape moves: (left, right, end_time)
         self._edge_seen = False
         self._edge_reversing = False  # backing away from an edge right now
+        self._edge_since = 0.0        # when the table last disappeared (monotonic)
         self.edge = _optional("Edge sensor", lambda: EdgeSensor(on_edge=self._edge_now))
         if not self.edge:
             log.warning("No edge sensor: keep the robot away from table edges")
@@ -139,9 +142,11 @@ class Robot:
             threading.Thread(target=self._preload_speech, daemon=True).start()
 
     def _scared(self):
-        """Over the edge with no escape move left to make (and not busy listening)."""
+        """No table for EDGE_MAX_REVERSE s, nothing left to try (and not busy listening):
+        shiver with a scared face."""
         return bool(self.edge and self.edge.active and not self._escape
-                    and not self.busy and not self._hand)
+                    and not self.busy and not self._hand
+                    and time.monotonic() - self._edge_since >= config.EDGE_MAX_REVERSE)
 
     def _edge_now(self):
         """Edge sensor thread, the moment the table disappears: reverse right away.
@@ -268,13 +273,14 @@ class Robot:
 
             self._check_edge(now)
             self._check_distance(now)
+            self.drive.shiver(config.SHIVER_SPEED if self._scared() else 0)
             if self.busy or self._hand:                    # listening, or a hand in front
                 self.drive.set(0, 0)
             elif self._escape:
                 left, right, _ = self._escape[0]
                 self.drive.set(left, right)
-            elif self._scared():                           # still no table: stay put
-                self.drive.set(0, 0)
+            elif self._scared():                           # still no table: the motors shiver
+                pass
             elif self._next_show_move(now):
                 left, right, _ = self._show[0]
                 self.drive.set(left, right)
@@ -307,6 +313,7 @@ class Robot:
                 self.roamer.reset()                    # carry on with a fresh plan
         edge = bool(self.edge and self.edge.active)
         if edge and not self._edge_seen:
+            self._edge_since = now
             log.warning("Table edge")
             self.link.publish(f"{config.TOPIC}/edge", "edge")
             self._flash = ("error", now + 1.5)
@@ -326,8 +333,8 @@ class Robot:
                                 (sign * t, -sign * t, end_back + random.uniform(*config.EDGE_TURN_TIME))]
         self._edge_seen = edge
         if edge and self._edge_reversing and not self._escape:
-            # Reversed EDGE_MAX_REVERSE and still no table (lifted, or a loose wire): wait.
-            log.warning("Still no table after backing up %.0f s: waiting", config.EDGE_MAX_REVERSE)
+            # Reversed EDGE_MAX_REVERSE and still no table (lifted, or a loose wire): shiver.
+            log.warning("Still no table after backing up %.0f s: shivering", config.EDGE_MAX_REVERSE)
         self._edge_reversing = bool(edge and self._escape)
 
     def _check_distance(self, now):

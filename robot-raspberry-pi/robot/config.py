@@ -102,6 +102,13 @@ SLEEP_AFTER = 180                 # s stopped with nobody around before it falls
 EDGE_REVERSE_DUTY = 1.0           # real motor duty (1.0 = 100 %), not a share of MAX_DUTY
 EDGE_BACKUP_AFTER = 0.4           # s of reversing after the table is seen again
 EDGE_MAX_REVERSE = 5.0            # s, safety limit
+# Past EDGE_MAX_REVERSE with still no table (lifted, or stuck), it shivers: both motors
+# flip back and forth every SHIVER_PULSE, too short to drive anywhere. Forward pulses
+# are weaker, so if it drifts at all it drifts away from the edge. If the Pi reboots
+# when it shivers, lower SHIVER_SPEED.
+SHIVER_SPEED = 1.0                # full power within MAX_DUTY
+SHIVER_PULSE = 0.06               # s each way (3 motor ticks)
+SHIVER_FORWARD_SHARE = 0.5        # forward pulse strength, as a share of the backward one
 EDGE_TURN_TIME = (0.5, 1.0)       # s, random within range
 
 # ---------------------------------------------------------------------------

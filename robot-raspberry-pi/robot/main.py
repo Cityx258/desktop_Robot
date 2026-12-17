@@ -307,7 +307,7 @@ class Robot:
             log.warning("Table edge")
             self.link.publish(f"{config.TOPIC}/edge", "edge")
             self._flash = ("error", now + 1.5)
-            if (self.mode == "roam" or self._show) and not self.busy:
+            if not self.busy and not self._hand:   # moving or not (set down at an edge)
                 self._show = []
                 b, t = 1.0, config.TURN_SPEED      # backing up: the motors run it at full
                 turn = random.uniform(*config.EDGE_TURN_TIME)

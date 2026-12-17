@@ -65,13 +65,13 @@ class Drive:
     def reverse_now(self, seconds):
         """Edge emergency: both wheels to full reverse right now, for `seconds`.
 
-        Called from the edge sensor's thread. Only acts if a wheel was going forward
-        (a robot standing still or already reversing is left alone). No ramp, and at
+        Called from the edge sensor's thread, whether the robot was moving or standing
+        still (set down at an edge); only a robot already reversing is left alone. No ramp, and at
         config.EDGE_REVERSE_DUTY instead of MAX_DUTY; set() is ignored until it's over,
         then the wheels stop and normal driving resumes. stop() ends it early.
         """
         with self._lock:
-            if not any(v > 0.01 for v in self._current):
+            if all(v < -0.01 for v in self._current):
                 return False
             self._full_reverse_until = time.monotonic() + seconds
             self._target = [0.0, 0.0]                    # what's left once it's over

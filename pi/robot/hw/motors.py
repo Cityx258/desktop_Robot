@@ -39,6 +39,8 @@ class Drive:
         self._lock = threading.Lock()
         self._target = [0.0, 0.0]
         self._current = [0.0, 0.0]
+        self._shiver = 0.0                      # > 0: rumbling at this speed (see shiver())
+        self._shiver_sign = 1
         self._running = True
         self._thread = threading.Thread(target=self._loop, name="motors", daemon=True)
         self._thread.start()
@@ -67,16 +69,31 @@ class Drive:
         very next motor tick instead of waiting for the main loop.
         """
         with self._lock:
-            if not any(v > 0.01 for v in self._current):
+            if self._shiver > 0 or not any(v > 0.01 for v in self._current):
                 return False
             self._current = [min(v, 0.0) for v in self._current]
             self._target = [-abs(speed), -abs(speed)]
             self._apply()
             return True
 
+    def shiver(self, speed):
+        """Rumble in place: both wheels flip between back and forward every motor tick.
+
+        speed 0 stops it. Pulses are one tick (20 ms) long, too short to move the robot,
+        and the forward ones are weaker, so it can only drift backward. While shivering,
+        set() targets wait, and the rumble ignores block_forward on purpose (it's what
+        the robot does at the edge).
+        """
+        with self._lock:
+            if speed <= 0 and self._shiver > 0:
+                self._current = [0.0, 0.0]
+                self._apply()
+            self._shiver = max(0.0, float(speed))
+
     def stop(self):
         """Stop both motors now (no ramp)."""
         with self._lock:
+            self._shiver = 0.0
             self._target = [0.0, 0.0]
             self._current = [0.0, 0.0]
             self._apply()
@@ -89,7 +106,8 @@ class Drive:
 
     @property
     def moving(self):
-        return any(abs(v) > 0.01 for v in self._current)
+        """Driving somewhere (a shiver doesn't count)."""
+        return self._shiver == 0 and any(abs(v) > 0.01 for v in self._current)
 
     def close(self):
         self._running = False
@@ -103,6 +121,12 @@ class Drive:
         while self._running:
             time.sleep(config.MOTOR_TICK)
             with self._lock:
+                if self._shiver > 0:
+                    self._shiver_sign = -self._shiver_sign
+                    v = self._shiver * (config.SHIVER_FORWARD_SHARE if self._shiver_sign > 0 else -1)
+                    self._current = [v, v]
+                    self._apply()
+                    continue
                 changed = False
                 for i in (0, 1):
                     cur, tgt = self._current[i], self._target[i]

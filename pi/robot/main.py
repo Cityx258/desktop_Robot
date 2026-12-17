@@ -13,7 +13,9 @@ Controls:
 
 Table edge: the TCRT5000 sits well behind the front, so the moment it sees no
 table it starts reversing (in its own thread, through the motor guard), then the
-main loop keeps backing up for EDGE_BACKUP_TIME and turns away.
+main loop keeps backing up for EDGE_BACKUP_TIME and turns away. If it still sees
+no table after that (or is lifted, or put down over an edge), it shivers with a
+scared face (motors rumbling back and forth in place) until it sees the table again.
 
 Obstacles: the HC-SR04 also blocks forward motion while something is closer than
 NEAR_CM. If the distance shrank gradually (driving toward a wall) the robot backs
@@ -110,6 +112,11 @@ class Robot:
         self._battery_reading = (None, None, None)
         if self.recorder:
             threading.Thread(target=self._preload_speech, daemon=True).start()
+
+    def _shivering(self):
+        """Over the edge with no escape move left to make (and not busy listening)."""
+        return bool(self.edge and self.edge.active and not self._escape
+                    and not self.busy and not self._hand)
 
     def _edge_now(self):
         """Edge sensor thread, the moment the table disappears: reverse right away.
@@ -223,7 +230,11 @@ class Robot:
 
             self._check_edge(now)
             self._check_distance(now)
-            if self.busy or self._hand:                    # listening, or a hand in front
+            shiver = self._shivering()
+            self.drive.shiver(config.SHIVER_SPEED if shiver else 0)
+            if shiver:
+                pass                                       # the motor thread rumbles
+            elif self.busy or self._hand:                    # listening, or a hand in front
                 self.drive.set(0, 0)
             elif self._escape:
                 left, right, _ = self._escape[0]
@@ -499,6 +510,9 @@ class Robot:
             expression = self.busy                       # listening / thinking
         elif self._escape:
             expression = "confused"
+        elif self._shivering():
+            expression = "scared"
+            look = 0.2 if int(now * 10) % 2 else -0.2   # eyes tremble (2 px each way)
         elif now < until and flash in ("ok", "error", "offline"):
             expression = "happy" if flash == "ok" else "confused"
         elif self._show:

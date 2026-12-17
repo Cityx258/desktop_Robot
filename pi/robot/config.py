@@ -80,6 +80,13 @@ DANCE_REPEATS = 3                 # one way then the other, this many times
 EDGE_BACKUP_TIME = 1.0            # s
 EDGE_BACKUP_SPEED = 0.7
 EDGE_TURN_TIME = (0.5, 1.0)       # s, random within range
+# While the edge is still seen after backing up (or when put down on / lifted over
+# an edge), the robot shivers: both motors flip back and forth every motor tick
+# (25 times a second), so they rumble without going anywhere. Forward pulses are
+# weaker than backward ones, so if it drifts at all, it drifts away from the edge.
+# If the Pi reboots when it shivers, lower SHIVER_SPEED.
+SHIVER_SPEED = 0.5
+SHIVER_FORWARD_SHARE = 0.7        # forward pulse strength, as a share of the backward one
 
 # ---------------------------------------------------------------------------
 # Battery

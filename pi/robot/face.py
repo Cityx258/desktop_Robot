@@ -14,7 +14,7 @@ EYE_X = (40, 88)
 EYE_W, EYE_H = 26, 30
 LOOK_SHIFT = 10                    # pixels the eyes move when looking left/right
 
-EXPRESSIONS = ("normal", "happy", "listening", "thinking", "confused", "sleepy")
+EXPRESSIONS = ("normal", "happy", "listening", "thinking", "confused", "sleepy", "scared")
 
 
 def _eye(d, cx, cy, w, h):
@@ -56,6 +56,11 @@ def render(expression="normal", look=0, blink=False):
         _eye(d, EYE_X[0] + dx, EYE_Y, EYE_W, EYE_H)
         _eye(d, EYE_X[1] + dx, EYE_Y + 4, EYE_W, EYE_H // 3)
         d.line((54 + dx, 56, 64 + dx, 52, 74 + dx, 56), fill=1, width=3)
+    elif expression == "scared":                # wide eyes, tiny pupils, wobbly mouth
+        for x in EYE_X:
+            _eye(d, x + dx, EYE_Y - 2, EYE_W + 6, EYE_H + 6)
+            d.ellipse((x + dx - 4, EYE_Y - 6, x + dx + 4, EYE_Y + 2), fill=0)
+        d.line([(50 + dx + 4 * i, 54 + (2 if i % 2 else -2)) for i in range(8)], fill=1, width=2)
     elif expression == "sleepy":                # heavy eyelids: top half of each eye covered
         for x in EYE_X:
             _eye(d, x + dx, EYE_Y, EYE_W, EYE_H)

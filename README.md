@@ -36,7 +36,7 @@ The robot moving around and responding to commands. Click a picture to play the 
 | `web/` | Laptop (browser) | The web remote: drive the robot, change modes, type questions, see its status |
 | `scripts/` | Laptop | **Demo helpers**: start/stop everything, watch, send commands, robot logs/reboot/shutdown. See `scripts/README.md` |
 | `esp32_light/` | ESP32 | Arduino sketch for the lamp. `set_wifi.sh` writes the Wi-Fi into `config.h` |
-| `docs/` | | `RobotProjectInfo.md` (hardware, pin map), `BOM.ods`, `wiring.svg` (LED), `cahierDesCharges.pdf` (old plan, outdated), `Videos/` (demo videos) |
+| `docs/` | | `RobotProjectInfo.md` (hardware, pin map), `BOM.ods`, `wiring.svg` (LED), `cahierDesCharges.pdf` (design document, rev. D, as built; `.docx` is its source), `Videos/` (demo videos) |
 | `archive-old-versions/` | | Earlier approaches, no longer used: SD card prep + USB networking, the first voice script |
 
 Do the parts in order: each one tests itself before the next.
